@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Softypay",
+    "slug": "softypay",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/77720.jpg",
+    "scheme": "myapp",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/77720.jpg"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-web-browser",
+      "expo-splash-screen",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

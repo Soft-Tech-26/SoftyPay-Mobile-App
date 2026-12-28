@@ -1,0 +1,17 @@
+{
+  "projectId": "73963171",
+  "functions": {
+    "create-virtual-account": {
+      "hasChanged": false,
+      "hash": "372cfe46bcb99f76e2bb8eeadb2c42bc089a61d888c3777047990e8d4dbd3ca7"
+    },
+    "get-virtual-account": {
+      "hasChanged": false,
+      "hash": "d9b48a784048d9e18329aa06cdce55a566f2c53b6799a0aa9673841f7969ca4c"
+    },
+    "paystack-webhook": {
+      "hasChanged": false,
+      "hash": "bb8cd9d71d3b741e9218c6408ec63a3b6983e818ec99091b880d8479bbb2a260"
+    }
+  }
+}
