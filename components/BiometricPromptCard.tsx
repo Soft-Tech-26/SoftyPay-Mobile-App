@@ -4,7 +4,7 @@ import { Fingerprint, ShieldCheck } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, radii } from '@/constants/theme';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { createBiometricUnlockToken, declineBiometricsPermanently, getBiometricSupport, showBiometricPrompt } from '@/lib/biometric';
+import { enableBiometricLogin, declineBiometricsPermanently, getBiometricSupport, showBiometricPrompt } from '@/lib/biometric';
 
 type BiometricPromptCardProps = {
   userId: string;
@@ -35,7 +35,7 @@ export function BiometricPromptCard({ userId, onFinished }: BiometricPromptCardP
     setEnabling(true);
     const succeeded = await showBiometricPrompt('Enable Softypay fingerprint login');
     setEnabling(false);
-    if (succeeded) await createBiometricUnlockToken();
+    if (succeeded) await enableBiometricLogin();
     onFinished(succeeded ? 'enabled' : 'later');
   };
 

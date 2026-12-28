@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { colors, radii } from '@/constants/theme';
 import { logOut } from '@/lib/auth';
 import { fetchOwnProfile, initialsFor, type SoftypayProfile } from '@/lib/profile';
-import { disableBiometricLogin, getBiometricSupport, isBiometricLoginEnabled, createBiometricUnlockToken, showBiometricPrompt } from '@/lib/biometric';
+import { disableBiometricLogin, getBiometricSupport, isBiometricLoginEnabled, enableBiometricLogin, showBiometricPrompt } from '@/lib/biometric';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 
 const settingsGroups = [
@@ -61,7 +61,7 @@ export default function ProfileScreen() {
       } else {
         const confirmed = await showBiometricPrompt('Enable Softypay fingerprint login');
         if (confirmed) {
-          await createBiometricUnlockToken();
+          await enableBiometricLogin();
           setBiometricEnabled(true);
           setNotice('Fingerprint login is on. Next time you open Softypay, unlock with your fingerprint.');
         }
