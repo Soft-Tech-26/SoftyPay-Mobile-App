@@ -73,7 +73,18 @@ export async function logIn({ credential, password }: LoginInput): Promise<AuthR
 }
 
 export async function logOut(): Promise<void> {
-  if (supabase) await supabase.auth.signOut();
+  if (!supabase) return;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user?.id;
+    if (userId) {
+      const { clearBiometricDeviceState } = await import('./biometric');
+      await clearBiometricDeviceState(userId);
+    }
+  } catch {
+    // sign-out proceeds even if the local cleanup fails
+  }
+  await supabase.auth.signOut();
 }
 
 async function resolveResetRedirect(): Promise<string> {

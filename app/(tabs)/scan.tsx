@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, Image as ImageIcon, Keyboard, RotateCcw, ScanLine, ShieldCheck, UserRound, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radii } from '@/constants/theme';
@@ -8,10 +9,11 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 export default function ScanScreen() {
   const [flashOn, setFlashOn] = useState(false);
   const [scanned, setScanned] = useState(false);
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.page}>
-      <View style={styles.header}><View><Text style={styles.eyebrow}>QUICK PAYMENTS</Text><Text style={styles.title}>Scan & Pay</Text></View><Pressable onPress={() => setScanned(false)} style={styles.close}><X color={colors.neutral[900]} size={20} /></Pressable></View>
+      <View style={[styles.header, { marginTop: insets.top + 18 }]}><View><Text style={styles.eyebrow}>QUICK PAYMENTS</Text><Text style={styles.title}>Scan & Pay</Text></View><Pressable onPress={() => setScanned(false)} style={styles.close}><X color={colors.neutral[900]} size={20} /></Pressable></View>
       {!scanned ? <>
         <View style={styles.cameraCard}>
           <LinearGradient colors={['#182D55', '#08152E']} style={StyleSheet.absoluteFill} />

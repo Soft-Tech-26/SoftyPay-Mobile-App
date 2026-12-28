@@ -4,11 +4,11 @@ import * as SecureStore from 'expo-secure-store';
 import { supabase } from './supabase';
 
 /*
-Device fingerprint/FaceID login. The phone's own biometric prompt is the only
-thing that unlocks the saved Softypay session on this device; nothing biometric
-is ever sent to the server. The unlock token is a random value stored in the
-device's secure hardware-backed storage, bound to the current Supabase session.
-It exists purely so a stolen session can't be resumed without a fingerprint.
+Fingerprint login, Opay-style. The database stores the per-ACCOUNT preference
+(profiles.biometric_enabled); the phone's secure storage stores a per-DEVICE
+unlock token bound to that account. Both must agree before the app offers a
+fingerprint unlock — so enabling it on one phone never unlocks another phone,
+and the fingerprint itself never leaves the device.
 */
 
 export type BiometricSupport = {
@@ -48,7 +48,7 @@ export async function showBiometricPrompt(promptMessage: string): Promise<boolea
 
 const UNLOCK_KEY_PREFIX = 'softypay.biometric.unlock.';
 
-async function currentUserId(): Promise<string | null> {
+export async function getSignedInUserId(): Promise<string | null> {
   if (!supabase) return null;
   try {
     const { data } = await supabase.auth.getSession();
@@ -56,10 +56,6 @@ async function currentUserId(): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-export async function getSignedInUserId(): Promise<string | null> {
-  return currentUserId();
 }
 
 function userKey(userId: string, suffix: string): string {
@@ -75,83 +71,110 @@ async function secureDelete(key: string): Promise<void> {
 }
 
 /*
-Called right after a successful password login. Generates a fresh unlock token
-in secure storage so THIS device can be unlocked with biometrics from now on.
+Called right after a successful password login (or account creation) once the
+user accepts the fingerprint prompt: saves the preference on the ACCOUNT (data
+base) and creates a fresh unlock token on THIS DEVICE.
 */
-export async function createBiometricUnlockToken(): Promise<void> {
+export async function enableBiometricLogin(): Promise<void> {
   if (Platform.OS === 'web') return;
-  const userId = await currentUserId();
-  if (!userId) return;
+  const userId = await getSignedInUserId();
+  if (!userId || !supabase) return;
   const token = `${userId}:${Array.from({ length: 24 }, () => Math.random().toString(36)[2] ?? '0').join('')}`;
   try {
-    await SecureStore.setItemAsync(userKey(userId, 'token'), token, {
-      requireAuthentication: false,
-    });
-    await SecureStore.setItemAsync(userKey(userId, 'enabled'), 'true', {
-      requireAuthentication: false,
-    });
+    await SecureStore.setItemAsync(userKey(userId, 'token'), token);
+    await supabase.rpc('set_own_biometric_enabled', { p_enabled: true });
   } catch {
-    // secure store unavailable; biometric unlock silently stays off
+    // secure store unavailable; the preference stays off rather than half-on
+    await secureDelete(userKey(userId, 'token'));
   }
 }
 
 export async function disableBiometricLogin(userId?: string): Promise<void> {
-  const id = userId ?? (await currentUserId());
+  const id = userId ?? (await getSignedInUserId());
   if (!id) return;
   await secureDelete(userKey(id, 'token'));
-  await secureDelete(userKey(id, 'enabled'));
+  if (!supabase) return;
+  try {
+    await supabase.rpc('set_own_biometric_enabled', { p_enabled: false });
+  } catch {
+    // local token is already gone; DB flag will reconcile on next login
+  }
 }
 
+/*
+Offered when the account flag is on but this device has no unlock token yet
+(e.g. the user enabled fingerprint on another phone, or cleared the app).
+*/
 export async function isBiometricLoginEnabled(userId?: string): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  const id = userId ?? (await currentUserId());
+  const id = userId ?? (await getSignedInUserId());
   if (!id) return false;
+  if (!supabase) return false;
   try {
-    return (await SecureStore.getItemAsync(userKey(id, 'enabled'))) === 'true';
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) return false;
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('biometric_enabled')
+      .eq('id', id)
+      .maybeSingle<{ biometric_enabled: boolean }>();
+    return profile?.biometric_enabled === true;
   } catch {
     return false;
   }
 }
 
 /*
-Unlock gate at app start: returns true when a valid unlock token exists for the
-signed-in user and the device's biometric prompt succeeds. A failed, cancelled,
-or missing token check falls back to normal password login.
+True when the account wants fingerprint login AND this device holds a valid
+unlock token for it — the condition for showing the fingerprint login option.
 */
-export async function unlockWithBiometrics(): Promise<boolean> {
+export async function canUnlockWithBiometrics(userId?: string): Promise<boolean> {
   if (Platform.OS === 'web') return false;
-  if (!supabase) return false;
+  const id = userId ?? (await getSignedInUserId());
+  if (!id) return false;
+  const support = await getBiometricSupport();
+  if (!support.available) return false;
   try {
-    const { data } = await supabase.auth.getSession();
-    const session = data.session;
-    if (!session?.user?.id) return false;
+    const token = await SecureStore.getItemAsync(userKey(id, 'token'));
+    return Boolean(token);
+  } catch {
+    return false;
+  }
+}
+
+/*
+Fingerprint login from the login screen: the device token must exist and the
+phone's biometric prompt must succeed. Returns the signed-in state — the Supabase
+session itself is the credential, and it is only trusted after the prompt passes.
+*/
+export async function loginWithBiometrics(): Promise<{ unlocked: boolean }> {
+  if (Platform.OS === 'web' || !supabase) return { unlocked: false };
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const session = sessionData.session;
+    if (!session?.user?.id) return { unlocked: false };
     const userId = session.user.id;
-    if ((await SecureStore.getItemAsync(userKey(userId, 'enabled'))) !== 'true') return false;
 
-    const support = await getBiometricSupport();
-    if (!support.available) return false;
+    const token = await SecureStore.getItemAsync(userKey(userId, 'token'));
+    if (!token) return { unlocked: false };
 
-    const storedToken = await SecureStore.getItemAsync(userKey(userId, 'token'));
-    if (!storedToken) return false;
-
-    const promptSucceeded = await showBiometricPrompt('Unlock Softypay');
-    if (!promptSucceeded) return false;
+    const promptSucceeded = await showBiometricPrompt('Log in to Softypay');
+    if (!promptSucceeded) return { unlocked: false };
 
     const { error } = await supabase.auth.setSession({
       access_token: session.access_token,
       refresh_token: session.refresh_token,
     });
-    return !error;
+    return { unlocked: !error };
   } catch {
-    return false;
+    return { unlocked: false };
   }
 }
 
 const SKIP_KEY_PREFIX = 'softypay.biometric.skip.';
 
 /*
-Per-user "don't ask again" for the enable prompt. Stored per user id so a
-different account on the same device still gets asked.
+Per-user "don't ask again" for the enable prompt. Stored per user id on the
+device so a different account on the same phone still gets asked.
 */
 export async function hasUserDeclinedBiometrics(userId: string): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -169,4 +192,16 @@ export async function declineBiometricsPermanently(userId: string): Promise<void
   } catch {
     // if secure store fails the user may be asked again; that is acceptable
   }
+}
+
+/*
+Called at sign-out so the login screen starts clean: forgets this device's
+unlock token and the local skip flag. The account's DB preference survives, so
+logging back in with the password re-links the device on the next prompt.
+*/
+export async function clearBiometricDeviceState(userId?: string): Promise<void> {
+  const id = userId ?? (await getSignedInUserId());
+  if (!id) return;
+  await secureDelete(userKey(id, 'token'));
+  await secureDelete(`${SKIP_KEY_PREFIX}${id}`);
 }

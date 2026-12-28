@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { ArrowRight, BusFront, Check, ChevronDown, ChevronLeft, Eye, EyeOff, LockKeyhole, Mail, Phone, ShieldCheck, UserRound, Users2 } from 'lucide-react-native';
+import { ArrowRight, BusFront, Check, ChevronDown, ChevronLeft, Eye, EyeOff, Fingerprint, LockKeyhole, Mail, Phone, ShieldCheck, UserRound, Users2 } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radii } from '@/constants/theme';
@@ -10,7 +10,8 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SoftPayLoader } from '@/components/SoftPayLoader';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 import { BiometricPromptCard } from '@/components/BiometricPromptCard';
-import { hasUserDeclinedBiometrics, isBiometricLoginEnabled, unlockWithBiometrics } from '@/lib/biometric';
+import { FingerprintLoginModal } from '@/components/FingerprintLoginModal';
+import { canUnlockWithBiometrics, hasUserDeclinedBiometrics, loginWithBiometrics } from '@/lib/biometric';
 import { logIn, register as registerUser } from '@/lib/auth';
 
 type AuthMode = 'landing' | 'login' | 'register';
@@ -40,6 +41,8 @@ export default function EntryScreen() {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
   const [biometricUserId, setBiometricUserId] = useState<string | null>(null);
+  const [fingerprintLoginOpen, setFingerprintLoginOpen] = useState(false);
+  const [fingerprintAvailable, setFingerprintAvailable] = useState(false);
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const logoScale = useSharedValue(0.7);
@@ -59,24 +62,26 @@ export default function EntryScreen() {
   }, [contentOpacity, contentY, logoOpacity, logoScale]);
 
   /*
-  Unlock gate: when a returning user already enabled fingerprint login, ask for
-  their fingerprint during the splash instead of showing the login form. A
-  cancelled or failed prompt falls back to normal password login.
+  Returning user with fingerprint login already enabled on this device: offer
+  the fingerprint route on the login form instead of unlocking automatically —
+  the user taps "Log in with fingerprint" or uses their password.
   */
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const enabled = await isBiometricLoginEnabled();
-      if (cancelled) return;
-      if (!enabled) return;
-      const unlocked = await unlockWithBiometrics();
-      if (cancelled) return;
-      if (unlocked) router.replace('/(tabs)' as never);
+      const can = await canUnlockWithBiometrics();
+      if (!cancelled) setFingerprintAvailable(can);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authMode]);
+
+  const handleFingerprintLogin = async () => {
+    const { unlocked } = await loginWithBiometrics();
+    if (unlocked) router.replace('/(tabs)' as never);
+    else setFingerprintLoginOpen(false);
+  };
 
   const splashLogoStyle = useAnimatedStyle(() => ({ opacity: logoOpacity.value, transform: [{ scale: logoScale.value }] }));
   const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value, transform: [{ translateY: contentY.value }] }));
@@ -157,9 +162,14 @@ export default function EntryScreen() {
       setAuthMode('login');
       return;
     }
-    if (authMode === 'login' && result.userId) {
+    /*
+    After a successful password login OR a completed registration, offer the
+    fingerprint prompt once — unless this account chose "don't show again" or
+    already has fingerprint login on this device.
+    */
+    if (result.userId) {
       const declined = await hasUserDeclinedBiometrics(result.userId);
-      const alreadyEnabled = await isBiometricLoginEnabled(result.userId);
+      const alreadyEnabled = await canUnlockWithBiometrics(result.userId);
       if (!declined && !alreadyEnabled) {
         setBiometricUserId(result.userId);
         return;
@@ -192,6 +202,11 @@ export default function EntryScreen() {
           setBiometricUserId(null);
           if (outcome === 'enabled') router.replace('/(tabs)' as never);
         }}
+      />
+      <FingerprintLoginModal
+        visible={fingerprintLoginOpen}
+        onAuthenticated={handleFingerprintLogin}
+        onClose={() => setFingerprintLoginOpen(false)}
       />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.shell, width > 600 && styles.desktopShell, { paddingTop: insets.top + 18 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -242,6 +257,8 @@ export default function EntryScreen() {
                   setFieldErrors((current) => ({ ...current, phone: undefined }));
                 }}
                 onForgot={() => router.push('/forgot-password' as never)}
+                fingerprintAvailable={fingerprintAvailable}
+                onFingerprintLogin={() => setFingerprintLoginOpen(true)}
                 onSubmit={handleAuthSubmit}
                 onToggleTerms={() => {
                   setAcceptedTerms((value) => !value);
@@ -305,6 +322,8 @@ type AuthScreenProps = {
   formError: string;
   onBack: () => void;
   onForgot: () => void;
+  fingerprintAvailable: boolean;
+  onFingerprintLogin: () => void;
   onSubmit: () => void;
   onToggleMode: () => void;
   onTogglePassword: () => void;
@@ -390,7 +409,7 @@ function AuthScreen(props: AuthScreenProps) {
             </View>
           ) : null}
           {isLogin ? (
-            <View style={styles.formOptions}><Pressable onPress={props.onForgot}><Text style={styles.forgotText}>Forgot password?</Text></Pressable><Text style={styles.demoHint}>Secure sign in</Text></View>
+            <View style={styles.formOptions}><Pressable onPress={props.onForgot}><Text style={styles.forgotText}>Forgot password?</Text></Pressable>{props.fingerprintAvailable ? <Pressable onPress={props.onFingerprintLogin} style={styles.fingerprintChip}><Fingerprint color={colors.primary[500]} size={15} /><Text style={styles.fingerprintChipText}>Use fingerprint</Text></Pressable> : <Text style={styles.demoHint}>Secure sign in</Text>}</View>
           ) : (
             <>
               <Field icon={<LockKeyhole color={colors.neutral[500]} size={18} />} label="Confirm password" value={props.confirmPassword} onChangeText={props.onChangeConfirmPassword} secureTextEntry={!props.showPassword} error={props.fieldErrors.confirmPassword} />
@@ -544,6 +563,8 @@ const styles = StyleSheet.create({
   fieldRight: { marginLeft: 8 },
   formOptions: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 3 },
   forgotText: { color: colors.primary[500], fontFamily: 'System', fontSize: 12, fontWeight: '700' },
+  fingerprintChip: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: radii.pill, flexDirection: 'row', gap: 5, paddingHorizontal: 11, paddingVertical: 7 },
+  fingerprintChipText: { color: colors.primary[600] ?? colors.primary[500], fontFamily: 'System', fontSize: 11, fontWeight: '800' },
   demoHint: { color: colors.neutral[400], fontFamily: 'System', fontSize: 11 },
   termsRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 9, paddingVertical: 4 },
   checkbox: { alignItems: 'center', borderColor: colors.neutral[300], borderRadius: 6, borderWidth: 1, height: 20, justifyContent: 'center', marginTop: 1, width: 20 },

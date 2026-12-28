@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, Bell, Copy, Eye, EyeOff, Plus, QrCode, ScanLine, Send, ShieldCheck, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +15,7 @@ export default function HomeScreen() {
   const [profile, setProfile] = useState<SoftypayProfile | null>(null);
   const [wallet, setWallet] = useState<SoftypayWallet | null>(null);
   const [loading, setLoading] = useState(true);
+  const insets = useSafeAreaInsets();
   const entrance = useSharedValue(22);
   const opacity = useSharedValue(0);
 
@@ -56,7 +58,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <Animated.View style={entranceStyle}>
           <View style={styles.header}>
             <View style={styles.profileHeader}>

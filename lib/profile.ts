@@ -10,6 +10,7 @@ export type SoftypayProfile = {
   phone: string;
   account_type: AccountType;
   identity_verified: boolean;
+  biometric_enabled: boolean;
 };
 
 export type SoftypayWallet = {
@@ -27,7 +28,7 @@ export async function fetchOwnProfile(): Promise<SoftypayProfile | null> {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, first_name, last_name, email, phone, account_type, identity_verified')
+      .select('id, first_name, last_name, email, phone, account_type, identity_verified, biometric_enabled')
       .eq('id', user.id)
       .maybeSingle<SoftypayProfile>();
     if (error || !data) {
@@ -51,6 +52,7 @@ function fallbackProfile(user: { id: string; email?: string; user_metadata?: Rec
     phone: typeof metadata.phone === 'string' ? metadata.phone : '',
     account_type: metadata.account_type === 'transporter' ? 'transporter' : 'user',
     identity_verified: false,
+    biometric_enabled: false,
   };
 }
 
