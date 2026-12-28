@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { colors, radii } from '@/constants/theme';
 import { fetchOwnProfile, fetchOwnWallet, formatNaira, greetingFor, initialsFor, type SoftypayProfile, type SoftypayWallet } from '@/lib/profile';
+import { fetchRecentTransactions, formatTransactionTime, transactionSubtitle, transactionTitle, type TransactionRow } from '@/lib/money';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 
 export default function HomeScreen() {
@@ -14,6 +15,7 @@ export default function HomeScreen() {
   const [notice, setNotice] = useState('');
   const [profile, setProfile] = useState<SoftypayProfile | null>(null);
   const [wallet, setWallet] = useState<SoftypayWallet | null>(null);
+  const [transactions, setTransactions] = useState<TransactionRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const insets = useSafeAreaInsets();
   const entrance = useSharedValue(22);
@@ -27,10 +29,15 @@ export default function HomeScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [profileResult, walletResult] = await Promise.all([fetchOwnProfile(), fetchOwnWallet()]);
+      const [profileResult, walletResult, transactionsResult] = await Promise.all([
+        fetchOwnProfile(),
+        fetchOwnWallet(),
+        fetchRecentTransactions(5),
+      ]);
       if (cancelled) return;
       setProfile(profileResult);
       setWallet(walletResult);
+      setTransactions(transactionsResult);
       setLoading(false);
     })();
     return () => {
@@ -89,6 +96,17 @@ export default function HomeScreen() {
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Your personal QR</Text><Pressable onPress={() => router.push('/(tabs)/scan' as never)}><Text style={styles.viewLink}>View QR</Text></Pressable></View>
           <View style={styles.qrCard}><View style={styles.qrPreview}><QrCode color={colors.primary[500]} size={52} strokeWidth={1.8} /></View><View style={styles.qrCopy}><Text style={styles.qrTitle}>Get paid instantly</Text><Text style={styles.qrSubtitle}>Share your QR or account details to receive money.</Text></View></View>
 
+          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Recent activity</Text><Pressable onPress={() => router.push('/(tabs)/activity' as never)}><Text style={styles.viewLink}>See all</Text></Pressable></View>
+          <View style={styles.activityCard}>
+            {transactions === null ? (
+              <Text style={styles.activityEmpty}>Your recent payments and transfers will appear here.</Text>
+            ) : transactions.length === 0 ? (
+              <Text style={styles.activityEmpty}>No transactions yet. Fund your wallet to get started.</Text>
+            ) : (
+              transactions.map((transaction) => <HomeTransactionRow key={transaction.id} transaction={transaction} />)
+            )}
+          </View>
+
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Getting started</Text></View>
           <View style={styles.startCard}>
             <View style={styles.startRow}>
@@ -107,11 +125,31 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <Pressable onPress={() => router.push('/(tabs)/activity' as never)} style={styles.activityLink}>
+          <Pressable onPress={() => router.push('/(tabs)/activity' as never)} style={[styles.activityLink, transactions && transactions.length > 0 && { display: 'none' }]}>
             <Text style={styles.activityLinkText}>See your money trail</Text>
           </Pressable>
         </Animated.View>
       </ScrollView>
+    </View>
+  );
+}
+
+type HomeTransactionRowProps = { transaction: TransactionRow };
+
+function HomeTransactionRow({ transaction }: HomeTransactionRowProps) {
+  const incoming = transaction.type === 'funding' || transaction.type === 'transfer_in';
+  return (
+    <View style={styles.txRow}>
+      <View style={[styles.txIcon, incoming ? styles.txIconIn : styles.txIconOut]}>
+        {incoming ? <ArrowDownLeft color={colors.success[500]} size={17} /> : <ArrowUpRight color={colors.primary[500]} size={17} />}
+      </View>
+      <View style={styles.txCopy}>
+        <Text style={styles.txTitle}>{transactionTitle(transaction)}</Text>
+        <Text style={styles.txSub}>{formatTransactionTime(transaction.created_at)}</Text>
+      </View>
+      <Text style={[styles.txAmount, incoming ? styles.txAmountIn : styles.txAmountOut]}>
+        {incoming ? '+' : '-'}{formatNaira(transaction.amount)}
+      </Text>
     </View>
   );
 }
@@ -162,4 +200,16 @@ const styles = StyleSheet.create({
   startBody: { color: colors.neutral[500], fontFamily: 'System', fontSize: 10, lineHeight: 15, marginTop: 4 },
   activityLink: { alignItems: 'center', marginTop: 20, padding: 12 },
   activityLinkText: { color: colors.primary[500], fontFamily: 'System', fontSize: 12, fontWeight: '800' },
+  activityCard: { backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, paddingHorizontal: 13 },
+  activityEmpty: { color: colors.neutral[500], fontFamily: 'System', fontSize: 12, lineHeight: 18, paddingVertical: 18 },
+  txRow: { alignItems: 'center', borderBottomColor: colors.neutral[100], borderBottomWidth: 1, flexDirection: 'row', minHeight: 66, paddingVertical: 11 },
+  txIcon: { alignItems: 'center', borderRadius: 13, height: 36, justifyContent: 'center', marginRight: 11, width: 36 },
+  txIconIn: { backgroundColor: colors.success[50] },
+  txIconOut: { backgroundColor: colors.primary[50] },
+  txCopy: { flex: 1 },
+  txTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 12, fontWeight: '800' },
+  txSub: { color: colors.neutral[400], fontFamily: 'System', fontSize: 10, marginTop: 4 },
+  txAmount: { fontFamily: 'System', fontSize: 12, fontWeight: '800' },
+  txAmountIn: { color: colors.success[700] },
+  txAmountOut: { color: colors.neutral[900] },
 });

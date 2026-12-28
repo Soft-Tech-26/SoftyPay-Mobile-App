@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDownLeft, ArrowUpRight, Bell, CalendarDays, ChevronRight, Search, SlidersHorizontal, WalletCards } from 'lucide-react-native';
 import { colors, radii } from '@/constants/theme';
-import { transactions } from '@/constants/demo';
+import { fetchRecentTransactions, formatNaira, formatTransactionTime, transactionSubtitle, transactionTitle, type TransactionRow } from '@/lib/money';
 
 const filters = ['All', 'Received', 'Sent', 'Funding'] as const;
 type Filter = (typeof filters)[number];
@@ -11,32 +11,56 @@ type Filter = (typeof filters)[number];
 export default function ActivityScreen() {
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
+  const [allTransactions, setAllTransactions] = useState<TransactionRow[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const insets = useSafeAreaInsets();
-  const filtered = useMemo(() => transactions.filter((transaction) => {
-    const matchesQuery = `${transaction.title} ${transaction.subtitle}`.toLowerCase().includes(query.toLowerCase());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRecentTransactions(50).then((rows) => {
+      if (!cancelled) {
+        setAllTransactions(rows ?? []);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filtered = useMemo(() => (allTransactions ?? []).filter((transaction) => {
+    const haystack = `${transactionTitle(transaction)} ${transactionSubtitle(transaction)}`.toLowerCase();
+    const matchesQuery = haystack.includes(query.toLowerCase());
     if (filter === 'All') return matchesQuery;
-    if (filter === 'Received') return matchesQuery && transaction.direction === 'in';
-    if (filter === 'Sent') return matchesQuery && transaction.direction === 'out';
-    return matchesQuery && transaction.title === 'Wallet funded';
-  }), [filter, query]);
+    if (filter === 'Received') return matchesQuery && (transaction.type === 'funding' || transaction.type === 'transfer_in');
+    if (filter === 'Sent') return matchesQuery && transaction.type === 'transfer_out';
+    return matchesQuery && transaction.type === 'funding';
+  }), [allTransactions, filter, query]);
+
+  const monthTotal = useMemo(() => (allTransactions ?? [])
+    .filter((transaction) => new Date(transaction.created_at).getMonth() === new Date().getMonth())
+    .reduce((sum, transaction) => sum + (transaction.type === 'transfer_out' ? -transaction.amount : transaction.amount), 0),
+    [allTransactions]);
 
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><View><Text style={styles.eyebrow}>YOUR MONEY TRAIL</Text><Text style={styles.title}>Activity</Text></View><View style={styles.iconButton}><Bell color={colors.neutral[900]} size={20} /><View style={styles.dot} /></View></View>
-        <View style={styles.summary}><View><Text style={styles.summaryLabel}>This month</Text><Text style={styles.summaryValue}>₦48,250.00</Text></View><View style={styles.summaryRight}><Text style={styles.summaryLabel}>Transactions</Text><Text style={styles.summaryValueSmall}>24</Text></View></View>
+        <View style={styles.summary}><View><Text style={styles.summaryLabel}>This month</Text><Text style={styles.summaryValue}>{allTransactions === null ? '…' : formatNaira(monthTotal)}</Text></View><View style={styles.summaryRight}><Text style={styles.summaryLabel}>Transactions</Text><Text style={styles.summaryValueSmall}>{allTransactions === null ? '…' : String(allTransactions.length)}</Text></View></View>
         <View style={styles.searchRow}><View style={styles.searchBox}><Search color={colors.neutral[400]} size={18} /><TextInput onChangeText={setQuery} placeholder="Search activity" placeholderTextColor={colors.neutral[400]} style={styles.searchInput} value={query} /></View><View style={styles.filterButton}><SlidersHorizontal color={colors.primary[500]} size={19} /></View></View>
         <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>{filters.map((item) => <Pressable key={item} onPress={() => setFilter(item)} style={[styles.filterPill, filter === item && styles.filterPillActive]}><Text style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</Text></Pressable>)}</ScrollView>
-        <View style={styles.dateRow}><CalendarDays color={colors.neutral[500]} size={16} /><Text style={styles.dateText}>August 2025</Text><Pressable style={styles.dateButton}><Text style={styles.dateButtonText}>All time</Text><ChevronRight color={colors.primary[500]} size={15} /></Pressable></View>
-        <View style={styles.list}>{filtered.length ? filtered.map((transaction) => <ActivityRow key={transaction.id} {...transaction} />) : <View style={styles.empty}><WalletCards color={colors.primary[300]} size={34} /><Text style={styles.emptyTitle}>Nothing here yet</Text><Text style={styles.emptyCopy}>Try another search or filter.</Text></View>}</View>
+        <View style={styles.dateRow}><CalendarDays color={colors.neutral[500]} size={16} /><Text style={styles.dateText}>{new Date().toLocaleDateString('en-NG', { month: 'long', year: 'numeric' })}</Text></View>
+        <View style={styles.list}>{loading ? <Text style={styles.listNote}>Loading your activity…</Text> : filtered.length ? filtered.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} />) : <View style={styles.empty}><WalletCards color={colors.primary[300]} size={34} /><Text style={styles.emptyTitle}>Nothing here yet</Text><Text style={styles.emptyCopy}>Fund your wallet or send your first payment.</Text></View>}</View>
       </ScrollView>
     </View>
   );
 }
 
-type ActivityRowProps = (typeof transactions)[number];
-function ActivityRow({ title, subtitle, amount, direction, status, time }: ActivityRowProps) {
-  return <View style={styles.row}><View style={[styles.rowIcon, direction === 'in' ? styles.received : styles.sent]}>{direction === 'in' ? <ArrowDownLeft color={colors.success[500]} size={18} /> : <ArrowUpRight color={colors.primary[500]} size={18} />}</View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{title}</Text><Text style={styles.rowSub}>{subtitle}</Text><Text style={styles.rowTime}>{time}</Text></View><View style={styles.rowAmount}><Text style={[styles.amount, direction === 'in' ? styles.positive : styles.negative]}>{amount}</Text><Text style={[styles.status, status === 'Pending' && styles.pending]}>{status}</Text></View></View>;
+type ActivityRowProps = { transaction: TransactionRow };
+function ActivityRow({ transaction }: ActivityRowProps) {
+  const incoming = transaction.type === 'funding' || transaction.type === 'transfer_in';
+  const failed = transaction.status === 'failed';
+  return <View style={styles.row}><View style={[styles.rowIcon, incoming ? styles.received : styles.sent]}>{incoming ? <ArrowDownLeft color={colors.success[500]} size={18} /> : <ArrowUpRight color={colors.primary[500]} size={18} />}</View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{transactionTitle(transaction)}</Text><Text style={styles.rowSub}>{transactionSubtitle(transaction)}</Text><Text style={styles.rowTime}>{formatTransactionTime(transaction.created_at)}</Text></View><View style={styles.rowAmount}><Text style={[styles.amount, incoming ? styles.positive : styles.negative]}>{incoming ? '+' : '-'}{formatNaira(transaction.amount)}</Text><Text style={[styles.status, (transaction.status === 'pending' || failed) && styles.pending]}>{transaction.status === 'pending' ? 'Pending' : failed ? 'Failed' : 'Successful'}</Text></View></View>;
 }
 
 const styles = StyleSheet.create({
@@ -66,6 +90,7 @@ const styles = StyleSheet.create({
   dateButton: { alignItems: 'center', flexDirection: 'row', marginLeft: 'auto' },
   dateButtonText: { color: colors.primary[500], fontFamily: 'System', fontSize: 11, fontWeight: '700', marginRight: 3 },
   list: { backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, paddingHorizontal: 13 },
+  listNote: { color: colors.neutral[500], fontFamily: 'System', fontSize: 12, paddingVertical: 18 },
   row: { alignItems: 'center', borderBottomColor: colors.neutral[100], borderBottomWidth: 1, flexDirection: 'row', minHeight: 91, paddingVertical: 12 },
   rowIcon: { alignItems: 'center', borderRadius: 14, height: 40, justifyContent: 'center', marginRight: 12, width: 40 },
   received: { backgroundColor: colors.success[50] },
