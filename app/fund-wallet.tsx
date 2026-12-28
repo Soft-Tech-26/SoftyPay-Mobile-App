@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Building2, Check, ChevronLeft, CreditCard, Landmark, ShieldCheck } from 'lucide-react-native';
+import { Building2, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, CreditCard, Landmark, MapPin, ShieldCheck, Smartphone, Share2, WalletCards } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, radii } from '@/constants/theme';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
-import { fundWallet, type MoneyResult } from '@/lib/money';
 import { formatNaira } from '@/lib/profile';
+
+import * as Clipboard from 'expo-clipboard';
+import { fetchVirtualAccount, type VirtualAccount } from '@/lib/bankAccount';
 
 const quickAmounts = [500, 1000, 2000, 5000, 10000, 20000];
 
@@ -19,6 +21,9 @@ export default function FundWalletScreen() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<number | null>(null);
+  const [bankOpen, setBankOpen] = useState(true);
+  const [cashOpen, setCashOpen] = useState(false);
+  const [account, setAccount] = useState<VirtualAccount | null>(null);
   const insets = useSafeAreaInsets();
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(16);
@@ -28,6 +33,14 @@ export default function FundWalletScreen() {
   const entryStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: translateY.value }] }));
 
   const amount = Number(amountText.replace(/[^\d]/g, ''));
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchVirtualAccount().then((result) => {
+      if (!cancelled) setAccount(result?.virtualAccount ?? null);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const handleSubmit = async () => {
     setFieldErrors({});
@@ -76,19 +89,12 @@ export default function FundWalletScreen() {
               <Text style={styles.subtitle}>Add money instantly from your bank or debit card.</Text>
             </View>
 
-            <Text style={styles.label}>How do you want to pay?</Text>
-            <View style={styles.methodRow}>
-              <Pressable onPress={() => setMethod('bank_transfer')} style={[styles.methodCard, method === 'bank_transfer' && styles.methodCardActive]}>
-                <View style={[styles.methodIcon, method === 'bank_transfer' && styles.methodIconActive]}><Landmark color={method === 'bank_transfer' ? colors.neutral[0] : colors.primary[500]} size={19} /></View>
-                <Text style={styles.methodTitle}>Bank transfer</Text>
-                <Text style={styles.methodCopy}>From any Nigerian bank</Text>
-              </Pressable>
-              <Pressable onPress={() => setMethod('card')} style={[styles.methodCard, method === 'card' && styles.methodCardActive]}>
-                <View style={[styles.methodIcon, method === 'card' && styles.methodIconActive]}><CreditCard color={method === 'card' ? colors.neutral[0] : colors.primary[500]} size={19} /></View>
-                <Text style={styles.methodTitle}>Debit card</Text>
-                <Text style={styles.methodCopy}>Visa or Mastercard</Text>
-              </Pressable>
-            </View>
+            <Pressable onPress={() => setBankOpen((value) => !value)} style={styles.accordionHeader}><View style={styles.accordionIcon}><Landmark color={colors.neutral[900]} size={24} /></View><View style={styles.accordionCopy}><Text style={styles.accordionTitle}>Transfer from other banks</Text><Text style={styles.accordionSubtitle}>Add money via mobile or internet banking</Text></View>{bankOpen ? <ChevronUp color={colors.neutral[900]} size={22} /> : <ChevronDown color={colors.neutral[900]} size={22} />}</Pressable>
+            {bankOpen ? <View style={styles.bankSection}>{account?.account_number ? <View style={styles.accountCard}><Text style={styles.accountLabel}>Account Number</Text><Text style={styles.accountNumber}>{account.account_number}</Text><View style={styles.accountActions}><Pressable onPress={() => void Clipboard.setStringAsync(account.account_number ?? '')} style={styles.accountButton}><Copy color={colors.neutral[900]} size={15} /><Text style={styles.accountButtonText}>Copy Number</Text></Pressable><Pressable onPress={() => void Clipboard.setStringAsync(`${account.account_name ?? 'Softypay wallet'} · ${account.account_number}`)} style={styles.accountButton}><Share2 color={colors.neutral[900]} size={15} /><Text style={styles.accountButtonText}>Share Details</Text></Pressable></View></View> : <View style={styles.accountNotice}><Building2 color={colors.primary[500]} size={19} /><Text style={styles.accountNoticeText}>Your dedicated account number appears here after identity verification. You can also fund with a card below.</Text></View>}<Text style={styles.stepsTitle}>Transfer in 3 steps</Text><StepRow number="1" icon={<Smartphone color={colors.neutral[900]} size={16} />} title="Open banking app" body="select \"Transfer from other banks\"." /><StepRow number="2" icon={<WalletCards color={colors.neutral[900]} size={16} />} title="Enter account details" body="enter the amount and confirm the Softypay wallet." /><StepRow number="3" icon={<Landmark color={colors.neutral[900]} size={16} />} title="Confirm transfer" body="money is credited after the transfer is verified." /></View> : null}
+            <Pressable onPress={() => setCashOpen((value) => !value)} style={styles.accordionHeader}><View style={styles.accordionIcon}><WalletCards color={colors.neutral[900]} size={24} /></View><View style={styles.accordionCopy}><Text style={styles.accordionTitle}>By cash deposit</Text><Text style={styles.accordionSubtitle}>Add funds at trusted Softypay shops</Text></View>{cashOpen ? <ChevronUp color={colors.neutral[900]} size={22} /> : <ChevronDown color={colors.neutral[900]} size={22} />}</Pressable>
+            {cashOpen ? <View style={styles.cashSection}><Text style={styles.stepsTitle}>How to make a deposit?</Text><StepRow number="1" icon={<WalletCards color={colors.neutral[900]} size={16} />} title="Give cash to an agent" body="visit a trusted Softypay shop and hand over the deposit amount." /><StepRow number="2" icon={<Smartphone color={colors.neutral[900]} size={16} />} title="Verify account details" body="confirm your wallet or account information." /><StepRow number="3" icon={<Landmark color={colors.neutral[900]} size={16} />} title="Confirm completion" body="verify the credited amount before leaving." /><Pressable onPress={() => undefined} style={styles.agentButton}><Text style={styles.agentButtonText}>Find the nearest agent</Text><MapPin color={colors.neutral[0]} size={17} /></Pressable></View> : null}
+
+            <Text style={styles.otherTitle}>Other Methods</Text><View style={styles.otherMethods}><Pressable onPress={() => setMethod('card')} style={[styles.otherCard, method === 'card' && styles.otherCardActive]}><View style={[styles.otherTop, styles.otherBlue]} /><View style={styles.otherIcon}><Smartphone color={colors.neutral[900]} size={21} /></View><Text style={styles.otherText}>With USSD</Text><Text style={styles.comingSoon}>Coming soon</Text></Pressable><Pressable onPress={() => setMethod('card')} style={[styles.otherCard, method === 'card' && styles.otherCardActive]}><View style={[styles.otherTop, styles.otherYellow]} /><View style={styles.otherIcon}><CreditCard color={colors.neutral[900]} size={21} /></View><Text style={styles.otherText}>With Card</Text><Text style={styles.comingSoon}>Select below</Text></Pressable><Pressable onPress={() => setMethod('bank_transfer')} style={[styles.otherCard, method === 'bank_transfer' && styles.otherCardActive]}><View style={[styles.otherTop, styles.otherGreen]} /><View style={styles.otherIcon}><Landmark color={colors.neutral[900]} size={21} /></View><Text style={styles.otherText}>With Bank</Text><Text style={styles.comingSoon}>Select below</Text></Pressable></View>
 
             <Text style={styles.label}>Amount to add</Text>
             <View style={[styles.amountField, fieldErrors.amount && styles.fieldError]}>

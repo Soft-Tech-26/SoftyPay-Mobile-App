@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { Check, Flashlight, Image as ImageIcon, Keyboard, RotateCcw, ScanLine, ShieldCheck, UserRound, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radii } from '@/constants/theme';
@@ -23,7 +23,7 @@ export default function ScanScreen() {
           <View style={styles.cameraBottom}><View style={styles.bottomTool}><ImageIcon color={colors.neutral[0]} size={18} /><Text style={styles.bottomToolText}>Gallery</Text></View><View style={styles.bottomTool}><Keyboard color={colors.neutral[0]} size={18} /><Text style={styles.bottomToolText}>Enter ID</Text></View><View style={styles.bottomTool}><RotateCcw color={colors.neutral[0]} size={18} /><Text style={styles.bottomToolText}>Flip</Text></View></View>
         </View>
         <View style={styles.securityNote}><ShieldCheck color={colors.success[500]} size={18} /><Text style={styles.securityCopy}><Text style={styles.securityStrong}>Secure by design. </Text>We verify every recipient before you pay.</Text></View>
-        <PrimaryButton label="Try a demo scan" icon={<ScanLine color={colors.neutral[0]} size={18} />} onPress={() => setScanned(true)} style={styles.demoButton} />
+        <PrimaryButton label="Open camera scanner" icon={<ScanLine color={colors.neutral[0]} size={18} />} onPress={() => router.push('/qr-scanner' as never)} style={styles.demoButton} />
       </> : <View style={styles.resultWrap}><View style={styles.successIcon}><Check color={colors.neutral[0]} size={30} strokeWidth={3} /></View><Text style={styles.resultTitle}>Recipient verified</Text><Text style={styles.resultSubtitle}>You are about to pay a verified Softypay wallet.</Text><View style={styles.recipientCard}><View style={styles.recipientAvatar}><UserRound color={colors.primary[500]} size={22} /></View><View style={styles.recipientCopy}><Text style={styles.recipientName}>John Driver</Text><Text style={styles.recipientId}>SP-4F9D22 · Verified wallet</Text></View><ShieldCheck color={colors.success[500]} size={20} /></View><View style={styles.amountCard}><Text style={styles.amountLabel}>Amount to pay</Text><Text style={styles.amountValue}>₦500.00</Text><Text style={styles.amountHint}>You can change this before confirming.</Text></View><PrimaryButton label="Continue to payment" onPress={() => setScanned(false)} style={styles.fullButton} /><Pressable onPress={() => setScanned(false)} style={styles.cancel}><Text style={styles.cancelText}>Scan a different code</Text></Pressable></View>}
     </View>
   );

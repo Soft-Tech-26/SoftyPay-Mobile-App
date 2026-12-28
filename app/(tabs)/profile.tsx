@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, ChevronRight, CircleHelp, Fingerprint, HelpCircle, LockKeyhole, LogOut, Pencil, ShieldCheck, UserRound, WalletCards } from 'lucide-react-native';
+import { Bell, ChevronRight, CircleHelp, Fingerprint, HelpCircle, LockKeyhole, LogOut, Pencil, Palette, ShieldCheck, Smartphone, UserRound, WalletCards } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { colors, radii } from '@/constants/theme';
 import { logOut } from '@/lib/auth';
@@ -82,7 +82,9 @@ export default function ProfileScreen() {
         {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.noticeText}>{notice}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}
         <View style={styles.group}><Text style={styles.groupTitle}>Security & preferences</Text><View style={styles.groupCard}>{biometricAvailable ? <View style={styles.setting}><View style={styles.settingIcon}><Fingerprint color={colors.primary[500]} size={17} /></View><View style={styles.settingCopy}><Text style={styles.settingLabel}>Fingerprint login</Text><Text style={styles.settingSub}>{biometricEnabled ? 'On · unlock Softypay with your fingerprint' : 'Off · use your password'}</Text></View><Pressable accessibilityRole="switch" accessibilityState={{ checked: biometricEnabled }} disabled={biometricBusy} onPress={toggleBiometric} style={[styles.switchTrack, biometricEnabled && styles.switchTrackOn]}><View style={[styles.switchKnob, biometricEnabled && styles.switchKnobOn]} /></Pressable></View> : <Pressable onPress={() => setNotice('Fingerprint login needs a phone with fingerprint or face unlock set up.')} style={styles.setting}><View style={styles.settingIcon}><Fingerprint color={colors.neutral[400]} size={17} /></View><Text style={styles.settingLabel}>Fingerprint login</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>}
           <Pressable onPress={() => setNotice('Security settings is ready to explore.')} style={styles.setting}><View style={styles.settingIcon}><LockKeyhole color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Security settings</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>
-          <Pressable onPress={() => setNotice('Notifications is ready to explore.')} style={styles.setting}><View style={styles.settingIcon}><Bell color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Notifications</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable></View></View>
+          <Pressable onPress={() => router.push('/device-management' as never)} style={styles.setting}><View style={styles.settingIcon}><Smartphone color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Device management</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>
+          <Pressable onPress={() => router.push('/themes' as never)} style={styles.setting}><View style={styles.settingIcon}><Palette color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Themes</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>
+          <Pressable onPress={() => router.push('/notifications' as never)} style={styles.setting}><View style={styles.settingIcon}><Bell color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Notifications</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable></View></View>
         <Pressable onPress={handleLogOut} style={styles.logout}><LogOut color={colors.error[500]} size={18} /><Text style={styles.logoutText}>Log out</Text></Pressable>
         <Text style={styles.version}>Softypay Mobile · v1.0.0</Text>
       </ScrollView>
