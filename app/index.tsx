@@ -11,7 +11,9 @@ import { SoftPayLoader } from '@/components/SoftPayLoader';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 import { BiometricPromptCard } from '@/components/BiometricPromptCard';
 import { FingerprintLoginModal } from '@/components/FingerprintLoginModal';
-import { canUnlockWithBiometrics, hasUserDeclinedBiometrics, loginWithBiometrics } from '@/lib/biometric';
+import { WelcomeBackScreen } from '@/components/WelcomeBackScreen';
+import { canUnlockWithBiometrics, hasUserDeclinedBiometrics, loginWithBiometrics, showBiometricPrompt } from '@/lib/biometric';
+import { readLastAccount, type LastAccount } from '@/lib/lastAccount';
 import { logIn, register as registerUser } from '@/lib/auth';
 
 type AuthMode = 'landing' | 'login' | 'register';
@@ -43,6 +45,9 @@ export default function EntryScreen() {
   const [biometricUserId, setBiometricUserId] = useState<string | null>(null);
   const [fingerprintLoginOpen, setFingerprintLoginOpen] = useState(false);
   const [fingerprintAvailable, setFingerprintAvailable] = useState(false);
+  const [lastAccount, setLastAccount] = useState<LastAccount | null>(null);
+  const [welcomePasswordLoading, setWelcomePasswordLoading] = useState(false);
+  const [welcomePasswordError, setWelcomePasswordError] = useState('');
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const logoScale = useSharedValue(0.7);
@@ -77,6 +82,55 @@ export default function EntryScreen() {
     };
   }, [authMode]);
 
+  /*
+  Remembered account: after the splash, show the welcome-back sheet instead of
+  the landing page. A live session for that account goes straight in; otherwise
+  the user picks fingerprint or password.
+  */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const remembered = await readLastAccount();
+      if (cancelled) return;
+      if (!remembered) return;
+      setLastAccount(remembered);
+      const canFingerprint = remembered.fingerprintEnabled && await canUnlockWithBiometrics(remembered.userId);
+      if (cancelled) return;
+      if (canFingerprint) {
+        const { unlocked } = await loginWithBiometrics();
+        if (cancelled) return;
+        if (unlocked) {
+          router.replace('/(tabs)' as never);
+          return;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleWelcomePassword = async (password: string) => {
+    if (!password) {
+      setWelcomePasswordError('Enter your password.');
+      return;
+    }
+    setWelcomePasswordLoading(true);
+    setWelcomePasswordError('');
+    const result = await logIn({ credential: lastAccount?.email ?? '', password });
+    setWelcomePasswordLoading(false);
+    if (result.error) {
+      setWelcomePasswordError(result.error);
+      return;
+    }
+    router.replace('/(tabs)' as never);
+  };
+
+  const handleWelcomeFingerprint = async () => {
+    const { unlocked } = await loginWithBiometrics();
+    if (unlocked) router.replace('/(tabs)' as never);
+  };
+
   const handleFingerprintLogin = async () => {
     const { unlocked } = await loginWithBiometrics();
     if (unlocked) router.replace('/(tabs)' as never);
@@ -85,6 +139,11 @@ export default function EntryScreen() {
 
   const splashLogoStyle = useAnimatedStyle(() => ({ opacity: logoOpacity.value, transform: [{ scale: logoScale.value }] }));
   const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value, transform: [{ translateY: contentY.value }] }));
+
+  const clearRememberedAccount = async () => {
+    setLastAccount(null);
+    openAuth('login');
+  };
 
   const passwordChecks = useMemo(() => ([
     { label: 'At least 8 characters', met: password.length >= 8 },
@@ -196,18 +255,17 @@ export default function EntryScreen() {
 
   return (
     <View style={styles.page}>
-      <BiometricPromptCard
-        userId={biometricUserId ?? ''}
-        onFinished={(outcome) => {
-          setBiometricUserId(null);
-          if (outcome === 'enabled') router.replace('/(tabs)' as never);
-        }}
-      />
-      <FingerprintLoginModal
-        visible={fingerprintLoginOpen}
-        onAuthenticated={handleFingerprintLogin}
-        onClose={() => setFingerprintLoginOpen(false)}
-      />
+      {lastAccount ? (
+        <WelcomeBackScreen
+          account={lastAccount}
+          fingerprintAvailable={fingerprintAvailable}
+          onFingerprint={handleWelcomeFingerprint}
+          onPasswordSubmit={handleWelcomePassword}
+          passwordLoading={welcomePasswordLoading}
+          passwordError={welcomePasswordError}
+          onUseOtherAccount={clearRememberedAccount}
+        />
+      ) : (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.shell, width > 600 && styles.desktopShell, { paddingTop: insets.top + 18 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View style={[styles.content, contentStyle]}>
@@ -275,6 +333,19 @@ export default function EntryScreen() {
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
+      )}
+      <BiometricPromptCard
+        userId={biometricUserId ?? ''}
+        onFinished={(outcome) => {
+          setBiometricUserId(null);
+          if (outcome === 'enabled') router.replace('/(tabs)' as never);
+        }}
+      />
+      <FingerprintLoginModal
+        visible={fingerprintLoginOpen}
+        onAuthenticated={handleFingerprintLogin}
+        onClose={() => setFingerprintLoginOpen(false)}
+      />
     </View>
   );
 }

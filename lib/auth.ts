@@ -1,5 +1,7 @@
 import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
+import { canUnlockWithBiometrics, clearBiometricDeviceState } from './biometric';
+import { clearLastAccount, saveLastAccount } from './lastAccount';
 
 type LoginInput = {
   credential: string;
@@ -55,6 +57,32 @@ async function ensureAccountData(): Promise<void> {
   }
 }
 
+/*
+After sign-in, remember this account on this device so the next app open shows
+the welcome-back sheet (avatar, masked email, fingerprint). The fingerprint flag
+reflects what THIS device can actually do, not just the account preference.
+*/
+async function rememberLastAccount(userId: string): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const user = sessionData.session?.user;
+    const metadata = user?.user_metadata ?? {};
+    const fullName = typeof metadata.full_name === 'string' ? metadata.full_name.trim() : '';
+    const parts = fullName ? fullName.split(/\s+/) : [];
+    const fingerprint = await canUnlockWithBiometrics(userId);
+    await saveLastAccount({
+      userId,
+      firstName: parts[0] ?? '',
+      lastName: parts.slice(1).join(' ') || (parts[0] ?? ''),
+      email: typeof user?.email === 'string' ? user.email : '',
+      fingerprintEnabled: fingerprint,
+    });
+  } catch {
+    // falling back to the full login form is always acceptable
+  }
+}
+
 export async function logIn({ credential, password }: LoginInput): Promise<AuthResult> {
   if (!supabase) return authError('Sign in is temporarily unavailable. Please try again shortly.');
 
@@ -66,7 +94,9 @@ export async function logIn({ credential, password }: LoginInput): Promise<AuthR
     const { data, error } = await supabase.auth.signInWithPassword(credentials);
     if (error) return authError(readableAuthError(error.message));
     await ensureAccountData();
-    return { error: null, requiresConfirmation: false, userId: data.user?.id ?? null };
+    const userId = data.user?.id ?? null;
+    if (userId) await rememberLastAccount(userId);
+    return { error: null, requiresConfirmation: false, userId };
   } catch {
     return authError('We could not reach Softypay securely. Check your connection and try again.');
   }
@@ -77,13 +107,11 @@ export async function logOut(): Promise<void> {
   try {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user?.id;
-    if (userId) {
-      const { clearBiometricDeviceState } = await import('./biometric');
-      await clearBiometricDeviceState(userId);
-    }
+    if (userId) await clearBiometricDeviceState(userId);
   } catch {
     // sign-out proceeds even if the local cleanup fails
   }
+  await clearLastAccount();
   await supabase.auth.signOut();
 }
 
@@ -131,7 +159,9 @@ export async function register({ accountType, fullName, email, phone, password }
 
     if (error) return authError(readableAuthError(error.message));
     if (!data.session) return { error: 'Your account was created. Check your email to finish verification before logging in.', requiresConfirmation: true };
-    return { error: null, requiresConfirmation: false, userId: data.user?.id ?? null };
+    const userId = data.user?.id ?? null;
+    if (userId) await rememberLastAccount(userId);
+    return { error: null, requiresConfirmation: false, userId };
   } catch {
     return authError('We could not reach Softypay securely. Check your connection and try again.');
   }
