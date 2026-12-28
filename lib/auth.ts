@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
 
 type LoginInput = {
@@ -28,8 +28,8 @@ function readableAuthError(message: string): string {
   if (normalized.includes('email not confirmed')) {
     return 'Your email is not confirmed yet. Check your inbox for the Softypay confirmation link, then log in.';
   }
-  if (normalized.includes('invalid login credentials')) {
-    return 'Those details do not match an account. If you have not confirmed your email yet, check your inbox first, or reset your password.';
+  if (normalized.includes('invalid login credentials') || normalized.includes('invalid credentials')) {
+    return 'Those details do not match an account. Check your email and password, or reset your password if you have forgotten it.';
   }
   if (normalized.includes('user already registered')) {
     return 'An account with this email already exists. Try logging in instead.';
@@ -59,11 +59,21 @@ export async function logOut(): Promise<void> {
   if (supabase) await supabase.auth.signOut();
 }
 
+async function resolveResetRedirect(): Promise<string> {
+  try {
+    const redirectTo = Linking.createURL('/reset-password');
+    if (redirectTo && !redirectTo.startsWith('/')) return redirectTo;
+  } catch {
+    // fall back to the relative route below
+  }
+  return '/reset-password';
+}
+
 export async function requestPasswordReset(email: string): Promise<AuthResult> {
   if (!supabase) return authError('Password recovery is temporarily unavailable. Please try again shortly.');
 
   try {
-    const redirectTo = Linking.createURL('/reset-password');
+    const redirectTo = await resolveResetRedirect();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
     if (error) return authError('We could not send the reset link. Check the email address and try again.');
     return {

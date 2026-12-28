@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   page: { backgroundColor: colors.neutral[50], flex: 1 },
   content: { flexGrow: 1, paddingBottom: 32, paddingHorizontal: 20, paddingTop: 18 },
   desktopShell: { alignSelf: 'center', maxWidth: 460, width: '100%' },
-  content: { flex: 1 },
+  shell: { flexGrow: 1 },
   splash: { alignItems: 'center', backgroundColor: colors.neutral[0], flex: 1, justifyContent: 'center', padding: 32 },
   splashLogo: { alignItems: 'center' },
   tagline: { color: colors.neutral[500], fontFamily: 'System', fontSize: 14, marginTop: 15 },
