@@ -52,11 +52,15 @@ export default function HomeScreen() {
       router.push('/(tabs)/scan' as never);
       return;
     }
-    if (action === 'plus') {
-      router.push('/(tabs)/wallet' as never);
+    if (action === 'send') {
+      router.push('/send-money' as never);
       return;
     }
-    setNotice(action === 'send' ? 'Recipient search is ready in Send Money.' : 'Your payment details are ready to share.');
+    if (action === 'plus') {
+      router.push('/fund-wallet' as never);
+      return;
+    }
+    setNotice('Your payment details are ready to share.');
   };
 
   const firstName = profile?.first_name?.trim() || 'there';

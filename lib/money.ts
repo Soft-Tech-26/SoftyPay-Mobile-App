@@ -1,4 +1,7 @@
 import { supabase } from './supabase';
+import { formatNaira } from './profile';
+
+export { formatNaira };
 
 export type MoneyResult = { ok: true } | { ok: false; error: string };
 
