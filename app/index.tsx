@@ -9,6 +9,8 @@ import { colors, radii } from '@/constants/theme';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SoftPayLoader } from '@/components/SoftPayLoader';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
+import { BiometricPromptCard } from '@/components/BiometricPromptCard';
+import { hasUserDeclinedBiometrics, isBiometricLoginEnabled, unlockWithBiometrics } from '@/lib/biometric';
 import { logIn, register as registerUser } from '@/lib/auth';
 
 type AuthMode = 'landing' | 'login' | 'register';
@@ -37,6 +39,7 @@ export default function EntryScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [biometricUserId, setBiometricUserId] = useState<string | null>(null);
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const logoScale = useSharedValue(0.7);
@@ -54,6 +57,26 @@ export default function EntryScreen() {
     }, 1500);
     return () => clearTimeout(timer);
   }, [contentOpacity, contentY, logoOpacity, logoScale]);
+
+  /*
+  Unlock gate: when a returning user already enabled fingerprint login, ask for
+  their fingerprint during the splash instead of showing the login form. A
+  cancelled or failed prompt falls back to normal password login.
+  */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const enabled = await isBiometricLoginEnabled();
+      if (cancelled) return;
+      if (!enabled) return;
+      const unlocked = await unlockWithBiometrics();
+      if (cancelled) return;
+      if (unlocked) router.replace('/(tabs)' as never);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const splashLogoStyle = useAnimatedStyle(() => ({ opacity: logoOpacity.value, transform: [{ scale: logoScale.value }] }));
   const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value, transform: [{ translateY: contentY.value }] }));
@@ -134,6 +157,14 @@ export default function EntryScreen() {
       setAuthMode('login');
       return;
     }
+    if (authMode === 'login' && result.userId) {
+      const declined = await hasUserDeclinedBiometrics(result.userId);
+      const alreadyEnabled = await isBiometricLoginEnabled(result.userId);
+      if (!declined && !alreadyEnabled) {
+        setBiometricUserId(result.userId);
+        return;
+      }
+    }
     router.replace('/(tabs)' as never);
   };
 
@@ -155,6 +186,13 @@ export default function EntryScreen() {
 
   return (
     <View style={styles.page}>
+      <BiometricPromptCard
+        userId={biometricUserId ?? ''}
+        onFinished={(outcome) => {
+          setBiometricUserId(null);
+          if (outcome === 'enabled') router.replace('/(tabs)' as never);
+        }}
+      />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.shell, width > 600 && styles.desktopShell, { paddingTop: insets.top + 18 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View style={[styles.content, contentStyle]}>

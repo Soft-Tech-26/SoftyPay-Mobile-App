@@ -17,6 +17,7 @@ type RegistrationInput = {
 type AuthResult = {
   error: string | null;
   requiresConfirmation: boolean;
+  userId?: string | null;
 };
 
 function authError(message: string): AuthResult {
@@ -40,6 +41,20 @@ function readableAuthError(message: string): string {
   return 'We could not complete that request. Check your connection and try again.';
 }
 
+/*
+Accounts created before the profiles/wallets tables existed have no rows, so the
+home screen would show nothing. This asks the database to fill in the missing
+profile and wallet for the signed-in user from their signup metadata.
+*/
+async function ensureAccountData(): Promise<void> {
+  if (!supabase) return;
+  try {
+    await supabase.rpc('ensure_own_profile');
+  } catch {
+    // older account keeps its metadata fallback; not fatal
+  }
+}
+
 export async function logIn({ credential, password }: LoginInput): Promise<AuthResult> {
   if (!supabase) return authError('Sign in is temporarily unavailable. Please try again shortly.');
 
@@ -48,8 +63,10 @@ export async function logIn({ credential, password }: LoginInput): Promise<AuthR
     : { phone: credential.trim(), password };
 
   try {
-    const { error } = await supabase.auth.signInWithPassword(credentials);
-    return error ? authError(readableAuthError(error.message)) : { error: null, requiresConfirmation: false };
+    const { data, error } = await supabase.auth.signInWithPassword(credentials);
+    if (error) return authError(readableAuthError(error.message));
+    await ensureAccountData();
+    return { error: null, requiresConfirmation: false, userId: data.user?.id ?? null };
   } catch {
     return authError('We could not reach Softypay securely. Check your connection and try again.');
   }
@@ -103,7 +120,7 @@ export async function register({ accountType, fullName, email, phone, password }
 
     if (error) return authError(readableAuthError(error.message));
     if (!data.session) return { error: 'Your account was created. Check your email to finish verification before logging in.', requiresConfirmation: true };
-    return { error: null, requiresConfirmation: false };
+    return { error: null, requiresConfirmation: false, userId: data.user?.id ?? null };
   } catch {
     return authError('We could not reach Softypay securely. Check your connection and try again.');
   }

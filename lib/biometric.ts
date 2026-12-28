@@ -58,6 +58,10 @@ async function currentUserId(): Promise<string | null> {
   }
 }
 
+export async function getSignedInUserId(): Promise<string | null> {
+  return currentUserId();
+}
+
 function userKey(userId: string, suffix: string): string {
   return `${UNLOCK_KEY_PREFIX}${userId}.${suffix}`;
 }
@@ -127,9 +131,7 @@ export async function unlockWithBiometrics(): Promise<boolean> {
     const support = await getBiometricSupport();
     if (!support.available) return false;
 
-    const storedToken = await SecureStore.getItemAsync(userKey(userId, 'token'), {
-      requireAuthentication: true,
-    });
+    const storedToken = await SecureStore.getItemAsync(userKey(userId, 'token'));
     if (!storedToken) return false;
 
     const promptSucceeded = await showBiometricPrompt('Unlock Softypay');

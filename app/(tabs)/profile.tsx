@@ -6,11 +6,11 @@ import { router } from 'expo-router';
 import { colors, radii } from '@/constants/theme';
 import { logOut } from '@/lib/auth';
 import { fetchOwnProfile, initialsFor, type SoftypayProfile } from '@/lib/profile';
+import { disableBiometricLogin, getBiometricSupport, isBiometricLoginEnabled, createBiometricUnlockToken, showBiometricPrompt } from '@/lib/biometric';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 
 const settingsGroups = [
   { title: 'Account', items: [{ label: 'Personal information', icon: UserRound }, { label: 'Wallet information', icon: WalletCards }, { label: 'Verification status', icon: ShieldCheck }] },
-  { title: 'Security & preferences', items: [{ label: 'Security settings', icon: LockKeyhole }, { label: 'Biometric login', icon: Fingerprint }, { label: 'Notifications', icon: Bell }] },
   { title: 'Support', items: [{ label: 'Help centre', icon: CircleHelp }, { label: 'FAQs & contact support', icon: HelpCircle }] },
 ];
 
@@ -18,6 +18,9 @@ export default function ProfileScreen() {
   const [notice, setNotice] = useState('');
   const [profile, setProfile] = useState<SoftypayProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -27,6 +30,12 @@ export default function ProfileScreen() {
         setProfile(result);
         setLoading(false);
       }
+    });
+    getBiometricSupport().then((support) => {
+      if (!cancelled) setBiometricAvailable(support.available);
+    });
+    isBiometricLoginEnabled().then((enabled) => {
+      if (!cancelled) setBiometricEnabled(enabled);
     });
     return () => {
       cancelled = true;
@@ -38,6 +47,30 @@ export default function ProfileScreen() {
     router.replace('/' as never);
   };
 
+  const toggleBiometric = async () => {
+    if (biometricBusy) return;
+    setBiometricBusy(true);
+    try {
+      if (biometricEnabled) {
+        const confirmed = await showBiometricPrompt('Confirm to turn off fingerprint login');
+        if (confirmed) {
+          await disableBiometricLogin();
+          setBiometricEnabled(false);
+          setNotice('Fingerprint login turned off.');
+        }
+      } else {
+        const confirmed = await showBiometricPrompt('Enable Softypay fingerprint login');
+        if (confirmed) {
+          await createBiometricUnlockToken();
+          setBiometricEnabled(true);
+          setNotice('Fingerprint login is on. Next time you open Softypay, unlock with your fingerprint.');
+        }
+      }
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
   const fullName = profile ? `${profile.first_name} ${profile.last_name}`.trim() : '';
   const contactLine = loading ? '…' : profile?.phone || profile?.email || 'Add your contact details';
 
@@ -47,7 +80,9 @@ export default function ProfileScreen() {
         <View style={styles.header}><View><Text style={styles.eyebrow}>YOUR SPACE</Text><Text style={styles.title}>Profile</Text></View><SoftPayLogo size={29} showWordmark={false} /></View>
         <View style={styles.profileCard}><View style={styles.avatar}><Text style={styles.avatarText}>{initialsFor(profile?.first_name ?? '', profile?.last_name ?? '', profile?.email ?? '')}</Text><View style={styles.onlineDot} /></View><View style={styles.profileCopy}><Text style={styles.name}>{loading ? '…' : fullName || 'Softypay user'}</Text><Text style={styles.phone}>{contactLine}</Text>{profile ? <View style={styles.verified}>{profile.identity_verified ? <ShieldCheck color={colors.success[500]} size={13} /> : <UserRound color={colors.neutral[400]} size={13} />}<Text style={[styles.verifiedText, !profile.identity_verified && styles.verifiedPending]}>{profile.identity_verified ? 'Verified account' : `${profile.account_type === 'transporter' ? 'Transporter' : 'User'} · verification pending`}</Text></View> : null}</View><Pressable onPress={() => setNotice('Profile editing is ready in the next step.')} style={styles.edit}><Pencil color={colors.primary[500]} size={16} /></Pressable></View>
         {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.noticeText}>{notice}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}
-        {settingsGroups.map((group) => <View key={group.title} style={styles.group}><Text style={styles.groupTitle}>{group.title}</Text><View style={styles.groupCard}>{group.items.map(({ label, icon: Icon }) => <Pressable key={label} onPress={() => setNotice(`${label} is ready to explore.`)} style={styles.setting}><View style={styles.settingIcon}><Icon color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>{label}</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>)}</View></View>)}
+        <View style={styles.group}><Text style={styles.groupTitle}>Security & preferences</Text><View style={styles.groupCard}>{biometricAvailable ? <View style={styles.setting}><View style={styles.settingIcon}><Fingerprint color={colors.primary[500]} size={17} /></View><View style={styles.settingCopy}><Text style={styles.settingLabel}>Fingerprint login</Text><Text style={styles.settingSub}>{biometricEnabled ? 'On · unlock Softypay with your fingerprint' : 'Off · use your password'}</Text></View><Pressable accessibilityRole="switch" accessibilityState={{ checked: biometricEnabled }} disabled={biometricBusy} onPress={toggleBiometric} style={[styles.switchTrack, biometricEnabled && styles.switchTrackOn]}><View style={[styles.switchKnob, biometricEnabled && styles.switchKnobOn]} /></Pressable></View> : <Pressable onPress={() => setNotice('Fingerprint login needs a phone with fingerprint or face unlock set up.')} style={styles.setting}><View style={styles.settingIcon}><Fingerprint color={colors.neutral[400]} size={17} /></View><Text style={styles.settingLabel}>Fingerprint login</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>}
+          <Pressable onPress={() => setNotice('Security settings is ready to explore.')} style={styles.setting}><View style={styles.settingIcon}><LockKeyhole color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Security settings</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable>
+          <Pressable onPress={() => setNotice('Notifications is ready to explore.')} style={styles.setting}><View style={styles.settingIcon}><Bell color={colors.primary[500]} size={17} /></View><Text style={styles.settingLabel}>Notifications</Text><ChevronRight color={colors.neutral[400]} size={17} /></Pressable></View></View>
         <Pressable onPress={handleLogOut} style={styles.logout}><LogOut color={colors.error[500]} size={18} /><Text style={styles.logoutText}>Log out</Text></Pressable>
         <Text style={styles.version}>Softypay Mobile · v1.0.0</Text>
       </ScrollView>
@@ -81,6 +116,12 @@ const styles = StyleSheet.create({
   setting: { alignItems: 'center', borderBottomColor: colors.neutral[100], borderBottomWidth: 1, flexDirection: 'row', minHeight: 61 },
   settingIcon: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: 10, height: 32, justifyContent: 'center', width: 32 },
   settingLabel: { color: colors.neutral[700], flex: 1, fontFamily: 'System', fontSize: 12, fontWeight: '700', marginLeft: 11 },
+  settingCopy: { flex: 1, marginLeft: 11 },
+  settingSub: { color: colors.neutral[500], fontFamily: 'System', fontSize: 10, marginTop: 3 },
+  switchTrack: { alignItems: 'center', backgroundColor: colors.neutral[200], borderRadius: 15, height: 30, justifyContent: 'center', width: 50 },
+  switchTrackOn: { backgroundColor: colors.success[500] },
+  switchKnob: { backgroundColor: colors.neutral[0], borderRadius: 12, height: 24, width: 24, transform: [{ translateX: -11 }] },
+  switchKnobOn: { transform: [{ translateX: 11 }] },
   logout: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 7, marginTop: 30, padding: 10 },
   logoutText: { color: colors.error[500], fontFamily: 'System', fontSize: 13, fontWeight: '800' },
   version: { color: colors.neutral[400], fontFamily: 'System', fontSize: 10, marginTop: 6, textAlign: 'center' },
