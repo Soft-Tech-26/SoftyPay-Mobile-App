@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ArrowRight, BusFront, Check, ChevronDown, ChevronLeft, Eye, EyeOff, LockKeyhole, Mail, Phone, ShieldCheck, UserRound, Users2 } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
@@ -37,6 +38,7 @@ export default function EntryScreen() {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
   const { height, width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const logoScale = useSharedValue(0.7);
   const logoOpacity = useSharedValue(0);
   const contentOpacity = useSharedValue(0);
@@ -154,7 +156,7 @@ export default function EntryScreen() {
   return (
     <View style={styles.page}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-        <ScrollView contentContainerStyle={[styles.shell, width > 600 && styles.desktopShell]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.shell, width > 600 && styles.desktopShell, { paddingTop: insets.top + 18 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View style={[styles.content, contentStyle]}>
             {authMode === 'landing' ? (
               <LandingScreen height={Math.max(height, 640)} onCreateAccount={() => openAuth('register')} onLogin={() => openAuth('login')} />
@@ -441,7 +443,7 @@ function Field({ icon, label, value, onChangeText, secureTextEntry = false, righ
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   page: { backgroundColor: colors.neutral[50], flex: 1 },
-  shell: { flexGrow: 1, paddingBottom: 32, paddingHorizontal: 20, paddingTop: 18 },
+  content: { flexGrow: 1, paddingBottom: 32, paddingHorizontal: 20, paddingTop: 18 },
   desktopShell: { alignSelf: 'center', maxWidth: 460, width: '100%' },
   content: { flex: 1 },
   splash: { alignItems: 'center', backgroundColor: colors.neutral[0], flex: 1, justifyContent: 'center', padding: 32 },

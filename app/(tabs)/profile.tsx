@@ -14,6 +14,7 @@ const settingsGroups = [
 
 export default function ProfileScreen() {
   const [notice, setNotice] = useState('');
+  const insets = useSafeAreaInsets();
 
   const handleLogOut = async () => {
     await logOut();
@@ -22,7 +23,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><View><Text style={styles.eyebrow}>YOUR SPACE</Text><Text style={styles.title}>Profile</Text></View><SoftPayLogo size={29} showWordmark={false} /></View>
         <View style={styles.profileCard}><View style={styles.avatar}><Text style={styles.avatarText}>DO</Text><View style={styles.onlineDot} /></View><View style={styles.profileCopy}><Text style={styles.name}>David Okafor</Text><Text style={styles.phone}>+234 801 234 5678</Text><View style={styles.verified}><ShieldCheck color={colors.success[500]} size={13} /><Text style={styles.verifiedText}>Verified account</Text></View></View><Pressable onPress={() => setNotice('Profile editing is ready in the next step.')} style={styles.edit}><Pencil color={colors.primary[500]} size={16} /></Pressable></View>
         {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.noticeText}>{notice}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}

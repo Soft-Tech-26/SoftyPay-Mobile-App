@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft, Mail, MailCheck, ShieldCheck } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -12,11 +13,13 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
-  const [error, setError] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [formError, setFormError] = useState('');
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(18);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 380 });
@@ -26,16 +29,26 @@ export default function ForgotPasswordScreen() {
   const entryStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: translateY.value }] }));
 
   const handleSubmit = async () => {
-    setError('');
-    if (!emailPattern.test(email.trim())) {
-      setError('Enter the email address on your Softypay account.');
+    setFieldError('');
+    setFormError('');
+    if (!email.trim()) {
+      setFieldError('Enter the email address on your Softypay account.');
       return;
     }
+    if (!email.includes('@') || !email.includes('.')) {
+      setFieldError('Your email needs an @ and a dot, e.g. name@example.com.');
+      return;
+    }
+    if (!emailPattern.test(email.trim())) {
+      setFieldError('Enter a valid email address.');
+      return;
+    }
+
     setLoading(true);
     const result = await requestPasswordReset(email);
     setLoading(false);
     if (result.error) {
-      setError(result.error);
+      setFormError(result.error);
       return;
     }
     setSent(true);
@@ -43,7 +56,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View style={entryStyle}>
           <View style={styles.header}>
             <Pressable accessibilityLabel="Go back to login" onPress={() => router.back()} style={styles.backButton}>
@@ -68,7 +81,8 @@ export default function ForgotPasswordScreen() {
               </View>
               <Text style={styles.sentTitle}>Check your email</Text>
               <Text style={styles.sentBody}>
-                If <Text style={styles.sentEmail}>{email.trim()}</Text> is on a Softypay account, a reset link is on its way.
+                If <Text style={styles.sentEmail}>{email.trim()}</Text> is on a Softypay account, a reset link is on its way. Open the link on
+                this phone so it can bring you straight back to the app.
               </Text>
               <Pressable onPress={() => setSent(false)} style={styles.resendRow}>
                 <Text style={styles.resendText}>Wrong address? </Text>
@@ -77,22 +91,28 @@ export default function ForgotPasswordScreen() {
             </View>
           ) : (
             <View style={styles.form}>
-              <View style={styles.field}>
-                <View style={styles.fieldIcon}>
-                  <Mail color={colors.neutral[500]} size={18} />
+              <View>
+                <View style={[styles.field, fieldError && styles.fieldError]}>
+                  <View style={styles.fieldIcon}>
+                    <Mail color={colors.neutral[500]} size={18} />
+                  </View>
+                  <TextInput
+                    accessibilityLabel="Email address"
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    onChangeText={(value) => {
+                      setEmail(value);
+                      setFieldError('');
+                    }}
+                    placeholder="Email address"
+                    placeholderTextColor={colors.neutral[400]}
+                    style={styles.input}
+                    value={email}
+                  />
                 </View>
-                <TextInput
-                  accessibilityLabel="Email address"
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  onChangeText={setEmail}
-                  placeholder="Email address"
-                  placeholderTextColor={colors.neutral[400]}
-                  style={styles.input}
-                  value={email}
-                />
+                {fieldError ? <Text style={styles.fieldErrorText}>{fieldError}</Text> : null}
               </View>
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
               <PrimaryButton label="Send reset link" loading={loading} onPress={handleSubmit} />
             </View>
           )}
@@ -118,8 +138,10 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.neutral[500], fontFamily: 'System', fontSize: 14, lineHeight: 21, marginTop: 12 },
   form: { gap: 13 },
   field: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 57, paddingHorizontal: 14 },
+  fieldError: { borderColor: colors.error[500], borderWidth: 1.4 },
   fieldIcon: { marginRight: 10 },
   input: { color: colors.neutral[900], flex: 1, fontFamily: 'System', fontSize: 14, minHeight: 52 },
+  fieldErrorText: { color: colors.error[500], fontFamily: 'System', fontSize: 11, fontWeight: '600', marginTop: 6, paddingHorizontal: 3 },
   errorText: { backgroundColor: colors.error[50], borderRadius: 10, color: colors.error[700], fontFamily: 'System', fontSize: 12, lineHeight: 18, paddingHorizontal: 12, paddingVertical: 10 },
   sentCard: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.lg, borderWidth: 1, padding: 24 },
   sentIcon: { alignItems: 'center', backgroundColor: colors.success[50], borderRadius: 30, height: 60, justifyContent: 'center', width: 60 },

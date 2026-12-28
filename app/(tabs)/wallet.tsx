@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDownToLine, ArrowUpFromLine, Banknote, Building2, ChevronRight, CreditCard, Info, Landmark, Plus, WalletCards } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radii } from '@/constants/theme';
@@ -15,10 +16,11 @@ const fundingMethods = [
 export default function WalletScreen() {
   const [method, setMethod] = useState('Bank transfer');
   const [showNotice, setShowNotice] = useState(false);
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><View><Text style={styles.eyebrow}>WALLET CENTRE</Text><Text style={styles.title}>Your wallet</Text></View><View style={styles.help}><Info color={colors.primary[500]} size={18} /></View></View>
         <LinearGradient colors={[colors.primary[700], colors.primary[500]]} style={styles.walletCard}><View style={styles.cardPattern} /><Text style={styles.walletLabel}>Total available</Text><Text style={styles.walletBalance}>₦128,450.00</Text><View style={styles.walletFooter}><View><Text style={styles.walletMeta}>Available to spend</Text><Text style={styles.walletId}>SP-7A20F1</Text></View><WalletCards color="rgba(255,255,255,0.9)" size={28} /></View></LinearGradient>
         <View style={styles.twoActions}><Pressable onPress={() => setShowNotice(true)} style={styles.actionCard}><View style={styles.actionIconBlue}><ArrowDownToLine color={colors.primary[500]} size={19} /></View><Text style={styles.actionTitle}>Add money</Text><Text style={styles.actionCopy}>Fund wallet</Text></Pressable><Pressable onPress={() => setShowNotice(true)} style={styles.actionCard}><View style={styles.actionIconGreen}><ArrowUpFromLine color={colors.success[500]} size={19} /></View><Text style={styles.actionTitle}>Withdraw</Text><Text style={styles.actionCopy}>Send to bank</Text></Pressable></View>

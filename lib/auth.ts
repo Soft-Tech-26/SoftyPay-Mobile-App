@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import { supabase } from './supabase';
 
 type LoginInput = {
@@ -23,13 +24,17 @@ function authError(message: string): AuthResult {
 }
 
 function readableAuthError(message: string): string {
-  if (message.toLowerCase().includes('invalid login credentials')) {
-    return 'Those details do not match an account. Check them and try again.';
+  const normalized = message.toLowerCase();
+  if (normalized.includes('email not confirmed')) {
+    return 'Your email is not confirmed yet. Check your inbox for the Softypay confirmation link, then log in.';
   }
-  if (message.toLowerCase().includes('user already registered')) {
+  if (normalized.includes('invalid login credentials')) {
+    return 'Those details do not match an account. If you have not confirmed your email yet, check your inbox first, or reset your password.';
+  }
+  if (normalized.includes('user already registered')) {
     return 'An account with this email already exists. Try logging in instead.';
   }
-  if (message.toLowerCase().includes('password')) {
+  if (normalized.includes('password')) {
     return 'Use a password with at least six characters.';
   }
   return 'We could not complete that request. Check your connection and try again.';
@@ -58,7 +63,8 @@ export async function requestPasswordReset(email: string): Promise<AuthResult> {
   if (!supabase) return authError('Password recovery is temporarily unavailable. Please try again shortly.');
 
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const redirectTo = Linking.createURL('/reset-password');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
     if (error) return authError('We could not send the reset link. Check the email address and try again.');
     return {
       error: null,
