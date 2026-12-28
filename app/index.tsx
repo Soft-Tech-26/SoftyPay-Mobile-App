@@ -1,10 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowRight, BusFront, Check, ChevronDown, ChevronLeft, Eye, EyeOff, LockKeyhole, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react-native';
+import { ArrowRight, BusFront, Check, ChevronDown, ChevronLeft, Eye, EyeOff, LockKeyhole, Mail, Phone, ShieldCheck, UserRound, Users2 } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Asset } from 'expo-asset';
 import { colors, radii } from '@/constants/theme';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SoftPayLoader } from '@/components/SoftPayLoader';
@@ -13,12 +12,14 @@ import { logIn, register as registerUser } from '@/lib/auth';
 
 type AuthMode = 'landing' | 'login' | 'register';
 type AccountType = 'user' | 'transporter';
+type FieldErrors = Partial<Record<
+  'credential' | 'password' | 'fullName' | 'email' | 'phone' | 'accountType' | 'confirmPassword' | 'terms',
+  string
+>>;
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const nigerianPhonePattern = /^(?:\+234|0)[789]\d{9}$/;
 
 const heroImage = require('@/assets/images/file_00000000c1e891f4920ad167b7a41249.png');
-const logoImage = require('@/assets/images/file_0000000062ac91f4acac5cb41b5001d4.png');
 
 export default function EntryScreen() {
   const [showSplash, setShowSplash] = useState(true);
@@ -28,11 +29,12 @@ export default function EntryScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [accountType, setAccountType] = useState<AccountType>('user');
+  const [accountType, setAccountType] = useState<AccountType | null>(null);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
   const { height, width } = useWindowDimensions();
   const logoScale = useSharedValue(0.7);
@@ -41,7 +43,6 @@ export default function EntryScreen() {
   const contentY = useSharedValue(24);
 
   useEffect(() => {
-    void Asset.loadAsync([heroImage, logoImage]).catch(() => undefined);
     logoOpacity.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) });
     logoScale.value = withSpring(1, { damping: 12, stiffness: 90 });
     const timer = setTimeout(() => {
@@ -55,8 +56,17 @@ export default function EntryScreen() {
   const splashLogoStyle = useAnimatedStyle(() => ({ opacity: logoOpacity.value, transform: [{ scale: logoScale.value }] }));
   const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value, transform: [{ translateY: contentY.value }] }));
 
+  const passwordChecks = useMemo(() => ([
+    { label: 'At least 8 characters', met: password.length >= 8 },
+    { label: 'Uppercase letter', met: /[A-Z]/.test(password) },
+    { label: 'Lowercase letter', met: /[a-z]/.test(password) },
+    { label: 'Number', met: /\d/.test(password) },
+    { label: 'Special sign (!@#$…)', met: /[^A-Za-z0-9]/.test(password) },
+  ]), [password]);
+
   const openAuth = (mode: AuthMode) => {
-    setError('');
+    setFieldErrors({});
+    setFormError('');
     setAuthMode(mode);
     contentOpacity.value = 0;
     contentY.value = 18;
@@ -64,69 +74,61 @@ export default function EntryScreen() {
     contentY.value = withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) });
   };
 
+  const setErrorFor = (field: keyof FieldErrors, message: string) => {
+    setFieldErrors((current) => ({ ...current, [field]: message }));
+  };
+
   const handleAuthSubmit = async () => {
-    setError('');
+    setFieldErrors({});
+    setFormError('');
+    const errors: FieldErrors = {};
+
     if (authMode === 'login') {
-      if (!credential.trim() || !password.trim()) {
-        setError('Enter your email or phone number and password to continue.');
-        return;
+      const trimmed = credential.trim();
+      if (!trimmed) {
+        errors.credential = 'Enter your email or phone number.';
+      } else if (trimmed.includes('@')) {
+        if (!emailPattern.test(trimmed)) errors.credential = 'Enter a valid email address with @ and a dot.';
+      } else if (!/^\d{11}$/.test(trimmed)) {
+        errors.credential = 'Enter a valid 11-digit Nigerian phone number.';
       }
-      if (credential.includes('@') && !emailPattern.test(credential.trim())) {
-        setError('Enter a valid email address.');
-        return;
-      }
-      if (!credential.includes('@') && !nigerianPhonePattern.test(credential.trim())) {
-        setError('Enter a valid Nigerian phone number.');
-        return;
-      }
-      if (password.length < 6) {
-        setError('Your password must be at least six characters.');
-        return;
-      }
+      if (!password) errors.password = 'Enter your password.';
+      else if (password.length < 6) errors.password = 'Your password must be at least six characters.';
     }
+
     if (authMode === 'register') {
-      if (accountType !== 'user' && accountType !== 'transporter') {
-        setError('Choose whether you are a user or transporter.');
-        return;
-      }
-      if (fullName.trim().length < 2) {
-        setError('Enter your full name.');
-        return;
-      }
-      if (!emailPattern.test(email.trim())) {
-        setError('Enter a valid email address.');
-        return;
-      }
-      if (!nigerianPhonePattern.test(phone.trim())) {
-        setError('Enter a valid Nigerian phone number, such as 08012345678.');
-        return;
-      }
-      if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
-        setError('Use at least 8 characters with uppercase, lowercase, and a number.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError('Your passwords do not match.');
-        return;
-      }
-      if (!acceptedTerms) {
-        setError('Please accept the Softypay terms to continue.');
-        return;
-      }
+      if (!accountType) errors.accountType = 'Choose whether you are a user or a transporter.';
+      if (fullName.trim().length < 2) errors.fullName = 'Enter your full name.';
+      if (!email.trim()) errors.email = 'Enter your email address.';
+      else if (!email.includes('@') || !email.includes('.')) errors.email = 'Your email needs an @ and a dot, e.g. name@example.com.';
+      else if (!emailPattern.test(email.trim())) errors.email = 'Enter a valid email address.';
+      if (!phone.trim()) errors.phone = 'Enter your phone number.';
+      else if (phone.replace(/\D/g, '').length !== 11) errors.phone = 'Your phone number must be exactly 11 digits.';
+      const allMet = passwordChecks.every((check) => check.met);
+      if (!password) errors.password = 'Create a password.';
+      else if (!allMet) errors.password = 'Your password does not meet all the rules below yet.';
+      if (!confirmPassword) errors.confirmPassword = 'Re-enter your password to confirm it.';
+      else if (confirmPassword !== password) errors.confirmPassword = 'The two passwords do not match.';
+      if (!acceptedTerms) errors.terms = 'Please accept the Softypay terms to continue.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
     }
 
     setLoading(true);
     const result = authMode === 'login'
       ? await logIn({ credential, password })
-      : await registerUser({ accountType, fullName, email, phone, password });
+      : await registerUser({ accountType: accountType as AccountType, fullName, email, phone, password });
     setLoading(false);
 
     if (result.error) {
-      setError(result.error);
+      setFormError(result.error);
       return;
     }
     if (result.requiresConfirmation) {
-      setError('Your account was created. Check your email to finish verification, then log in.');
+      setFormError('Your account was created. Check your email to finish verification, then log in.');
       setAuthMode('login');
       return;
     }
@@ -155,7 +157,7 @@ export default function EntryScreen() {
         <ScrollView contentContainerStyle={[styles.shell, width > 600 && styles.desktopShell]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View style={[styles.content, contentStyle]}>
             {authMode === 'landing' ? (
-              <LandingScreen height={Math.max(height - 50, 640)} onCreateAccount={() => openAuth('register')} onLogin={() => openAuth('login')} />
+              <LandingScreen height={Math.max(height, 640)} onCreateAccount={() => openAuth('register')} onLogin={() => openAuth('login')} />
             ) : (
               <AuthScreen
                 acceptedTerms={acceptedTerms}
@@ -164,23 +166,51 @@ export default function EntryScreen() {
                 confirmPassword={confirmPassword}
                 credential={credential}
                 email={email}
-                error={error}
+                fieldErrors={fieldErrors}
+                formError={formError}
                 fullName={fullName}
                 loading={loading}
                 onBack={() => openAuth('landing')}
-                onChangeAccountType={setAccountType}
-                onChangeConfirmPassword={setConfirmPassword}
-                onChangeCredential={setCredential}
-                onChangeEmail={setEmail}
-                onChangeFullName={setFullName}
-                onChangePassword={setPassword}
-                onChangePhone={setPhone}
+                onChangeAccountType={(value) => {
+                  setAccountType(value);
+                  setFieldErrors((current) => ({ ...current, accountType: undefined }));
+                }}
+                onChangeConfirmPassword={(value) => {
+                  setConfirmPassword(value);
+                  if (fieldErrors.confirmPassword && value === password) {
+                    setFieldErrors((current) => ({ ...current, confirmPassword: undefined }));
+                  }
+                }}
+                onChangeCredential={(value) => {
+                  setCredential(value);
+                  setFieldErrors((current) => ({ ...current, credential: undefined }));
+                }}
+                onChangeEmail={(value) => {
+                  setEmail(value);
+                  setFieldErrors((current) => ({ ...current, email: undefined }));
+                }}
+                onChangeFullName={(value) => {
+                  setFullName(value);
+                  setFieldErrors((current) => ({ ...current, fullName: undefined }));
+                }}
+                onChangePassword={(value) => {
+                  setPassword(value);
+                  setFieldErrors((current) => ({ ...current, password: undefined }));
+                }}
+                onChangePhone={(value) => {
+                  setPhone(value);
+                  setFieldErrors((current) => ({ ...current, phone: undefined }));
+                }}
                 onForgot={() => router.push('/forgot-password' as never)}
                 onSubmit={handleAuthSubmit}
-                onToggleTerms={() => setAcceptedTerms((value) => !value)}
+                onToggleTerms={() => {
+                  setAcceptedTerms((value) => !value);
+                  setFieldErrors((current) => ({ ...current, terms: undefined }));
+                }}
                 onToggleMode={() => openAuth(authMode === 'login' ? 'register' : 'login')}
                 onTogglePassword={() => setShowPassword((value) => !value)}
                 password={password}
+                passwordChecks={passwordChecks}
                 phone={phone}
                 showPassword={showPassword}
               />
@@ -220,17 +250,19 @@ function LandingScreen({ height, onCreateAccount, onLogin }: LandingScreenProps)
 
 type AuthScreenProps = {
   authMode: 'login' | 'register';
-  accountType: AccountType;
+  accountType: AccountType | null;
   acceptedTerms: boolean;
   credential: string;
   password: string;
+  passwordChecks: Array<{ label: string; met: boolean }>;
   fullName: string;
   email: string;
   phone: string;
   confirmPassword: string;
   showPassword: boolean;
   loading: boolean;
-  error: string;
+  fieldErrors: FieldErrors;
+  formError: string;
   onBack: () => void;
   onForgot: () => void;
   onSubmit: () => void;
@@ -274,25 +306,64 @@ function AuthScreen(props: AuthScreenProps) {
         </View>
         <View style={styles.form}>
           {isLogin ? (
-            <Field icon={<Mail color={colors.neutral[500]} size={18} />} label="Email or phone number" value={props.credential} onChangeText={props.onChangeCredential} autoCapitalize="none" />
+            <Field
+              icon={<Mail color={colors.neutral[500]} size={18} />}
+              label="Email or phone number"
+              value={props.credential}
+              onChangeText={props.onChangeCredential}
+              autoCapitalize="none"
+              error={props.fieldErrors.credential}
+            />
           ) : (
             <>
-              <Field icon={<UserRound color={colors.neutral[500]} size={18} />} label="Full name" value={props.fullName} onChangeText={props.onChangeFullName} />
-              <Field icon={<Mail color={colors.neutral[500]} size={18} />} label="Email address" value={props.email} onChangeText={props.onChangeEmail} autoCapitalize="none" />
-              <Field icon={<Phone color={colors.neutral[500]} size={18} />} label="Phone number" value={props.phone} onChangeText={props.onChangePhone} keyboardType="phone-pad" />
-              <AccountTypePicker value={props.accountType} open={accountPickerOpen} onToggle={() => setAccountPickerOpen((value) => !value)} onChange={props.onChangeAccountType} />
+              <Field icon={<UserRound color={colors.neutral[500]} size={18} />} label="Full name" value={props.fullName} onChangeText={props.onChangeFullName} error={props.fieldErrors.fullName} />
+              <Field icon={<Mail color={colors.neutral[500]} size={18} />} label="Email address" value={props.email} onChangeText={props.onChangeEmail} autoCapitalize="none" error={props.fieldErrors.email} />
+              <Field icon={<Phone color={colors.neutral[500]} size={18} />} label="Phone number" value={props.phone} onChangeText={props.onChangePhone} keyboardType="phone-pad" error={props.fieldErrors.phone} />
+              <AccountTypePicker
+                value={props.accountType}
+                open={accountPickerOpen}
+                error={props.fieldErrors.accountType}
+                onToggle={() => setAccountPickerOpen((value) => !value)}
+                onChange={props.onChangeAccountType}
+              />
             </>
           )}
-          <Field icon={<LockKeyhole color={colors.neutral[500]} size={18} />} label="Password" value={props.password} onChangeText={props.onChangePassword} secureTextEntry={!props.showPassword} right={<Pressable accessibilityLabel={props.showPassword ? 'Hide password' : 'Show password'} onPress={props.onTogglePassword}>{props.showPassword ? <EyeOff color={colors.neutral[500]} size={18} /> : <Eye color={colors.neutral[500]} size={18} />}</Pressable>} />
+          <Field
+            icon={<LockKeyhole color={colors.neutral[500]} size={18} />}
+            label="Password"
+            value={props.password}
+            onChangeText={props.onChangePassword}
+            secureTextEntry={!props.showPassword}
+            right={<Pressable accessibilityLabel={props.showPassword ? 'Hide password' : 'Show password'} onPress={props.onTogglePassword}>{props.showPassword ? <EyeOff color={colors.neutral[500]} size={18} /> : <Eye color={colors.neutral[500]} size={18} />}</Pressable>}
+            error={props.fieldErrors.password}
+          />
+          {!isLogin ? (
+            <View style={styles.checklist}>
+              {props.passwordChecks.map((check) => (
+                <View key={check.label} style={styles.checklistRow}>
+                  <View style={[styles.checklistBox, check.met && styles.checklistBoxMet]}>
+                    {check.met ? <Check color={colors.neutral[0]} size={11} /> : null}
+                  </View>
+                  <Text style={[styles.checklistLabel, check.met && styles.checklistLabelMet]}>{check.label}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
           {isLogin ? (
             <View style={styles.formOptions}><Pressable onPress={props.onForgot}><Text style={styles.forgotText}>Forgot password?</Text></Pressable><Text style={styles.demoHint}>Secure sign in</Text></View>
           ) : (
             <>
-              <Field icon={<LockKeyhole color={colors.neutral[500]} size={18} />} label="Confirm password" value={props.confirmPassword} onChangeText={props.onChangeConfirmPassword} secureTextEntry={!props.showPassword} />
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: props.acceptedTerms }} onPress={props.onToggleTerms} style={styles.termsRow}><View style={[styles.checkbox, props.acceptedTerms && styles.checkboxActive]}>{props.acceptedTerms ? <Check color={colors.neutral[0]} size={13} /> : null}</View><Text style={styles.termsText}>I agree to the <Text style={styles.termsLink}>Softypay terms and privacy policy</Text>.</Text></Pressable>
+              <Field icon={<LockKeyhole color={colors.neutral[500]} size={18} />} label="Confirm password" value={props.confirmPassword} onChangeText={props.onChangeConfirmPassword} secureTextEntry={!props.showPassword} error={props.fieldErrors.confirmPassword} />
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: props.acceptedTerms }} onPress={props.onToggleTerms} style={styles.termsRow}>
+                <View style={[styles.checkbox, props.fieldErrors.terms && styles.checkboxError, props.acceptedTerms && styles.checkboxActive]}>{props.acceptedTerms ? <Check color={colors.neutral[0]} size={13} /> : null}</View>
+                <View style={styles.termsCopy}>
+                  <Text style={styles.termsText}>I agree to the <Text style={styles.termsLink}>Softypay terms and privacy policy</Text>.</Text>
+                  {props.fieldErrors.terms ? <Text style={styles.fieldErrorText}>{props.fieldErrors.terms}</Text> : null}
+                </View>
+              </Pressable>
             </>
           )}
-          {props.error ? <Text style={styles.errorText}>{props.error}</Text> : null}
+          {props.formError ? <Text style={styles.errorText}>{props.formError}</Text> : null}
           <PrimaryButton label={isLogin ? 'Log in securely' : 'Create my account'} loading={props.loading} onPress={props.onSubmit} style={styles.submitButton} />
         </View>
         <View style={styles.authFooter}><Text style={styles.authFooterText}>{isLogin ? "Don't have a Softypay account?" : 'Already have a Softypay account?'}</Text><Pressable onPress={props.onToggleMode}><Text style={styles.authFooterLink}>{isLogin ? ' Create one' : ' Log in'}</Text></Pressable></View>
@@ -303,13 +374,14 @@ function AuthScreen(props: AuthScreenProps) {
 }
 
 type AccountTypePickerProps = {
-  value: AccountType;
+  value: AccountType | null;
   open: boolean;
+  error?: string;
   onToggle: () => void;
   onChange: (value: AccountType) => void;
 };
 
-function AccountTypePicker({ value, open, onToggle, onChange }: AccountTypePickerProps) {
+function AccountTypePicker({ value, open, error, onToggle, onChange }: AccountTypePickerProps) {
   const optionsOpacity = useSharedValue(0);
   const optionsY = useSharedValue(-6);
 
@@ -319,13 +391,15 @@ function AccountTypePicker({ value, open, onToggle, onChange }: AccountTypePicke
   }, [open, optionsOpacity, optionsY]);
 
   const optionsStyle = useAnimatedStyle(() => ({ opacity: optionsOpacity.value, transform: [{ translateY: optionsY.value }] }));
-  const selectedLabel = value === 'transporter' ? 'Transporter' : 'User';
 
   return (
     <View style={styles.accountPicker}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Choose account type" onPress={onToggle} style={styles.accountSelect}>
-        <View style={styles.accountPickerIcon}>{value === 'transporter' ? <BusFront color={colors.primary[500]} size={18} /> : <UserRound color={colors.primary[500]} size={18} />}</View>
-        <View style={styles.accountPickerCopy}><Text style={styles.accountPickerLabel}>Account type</Text><Text style={styles.accountPickerValue}>{selectedLabel}</Text></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Choose account type" onPress={onToggle} style={[styles.accountSelect, error && styles.fieldError]}>
+        <View style={styles.accountPickerIcon}>{value === 'transporter' ? <BusFront color={colors.primary[500]} size={18} /> : value === 'user' ? <UserRound color={colors.primary[500]} size={18} /> : <Users2 color={colors.neutral[400]} size={18} />}</View>
+        <View style={styles.accountPickerCopy}>
+          <Text style={styles.accountPickerLabel}>Account type</Text>
+          <Text style={[styles.accountPickerValue, !value && styles.accountPickerPlaceholder]}>{value === 'transporter' ? 'Transporter' : value === 'user' ? 'User' : 'Choose account'}</Text>
+        </View>
         <ChevronDown color={colors.neutral[500]} size={19} />
       </Pressable>
       {open ? (
@@ -334,14 +408,34 @@ function AccountTypePicker({ value, open, onToggle, onChange }: AccountTypePicke
           <Pressable onPress={() => { onChange('transporter'); onToggle(); }} style={[styles.accountOption, value === 'transporter' && styles.accountOptionActive]}><View style={styles.accountOptionIcon}><BusFront color={colors.primary[500]} size={17} /></View><View style={styles.accountOptionCopy}><Text style={styles.accountOptionTitle}>Transporter</Text><Text style={styles.accountOptionDescription}>Accept payments for transport services.</Text></View></Pressable>
         </Animated.View>
       ) : null}
+      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
     </View>
   );
 }
 
-type FieldProps = { icon: ReactNode; label: string; value: string; onChangeText: (value: string) => void; secureTextEntry?: boolean; right?: React.ReactNode; autoCapitalize?: 'none' | 'sentences'; keyboardType?: 'default' | 'phone-pad' };
+type FieldProps = {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  secureTextEntry?: boolean;
+  right?: React.ReactNode;
+  autoCapitalize?: 'none' | 'sentences';
+  keyboardType?: 'default' | 'phone-pad';
+  error?: string;
+};
 
-function Field({ icon, label, value, onChangeText, secureTextEntry = false, right, autoCapitalize = 'sentences', keyboardType = 'default' }: FieldProps) {
-  return <View style={styles.field}><View style={styles.fieldIcon}>{icon}</View><TextInput accessibilityLabel={label} autoCapitalize={autoCapitalize} keyboardType={keyboardType} onChangeText={onChangeText} placeholder={label} placeholderTextColor={colors.neutral[400]} secureTextEntry={secureTextEntry} style={styles.input} value={value} /><View style={styles.fieldRight}>{right}</View></View>;
+function Field({ icon, label, value, onChangeText, secureTextEntry = false, right, autoCapitalize = 'sentences', keyboardType = 'default', error }: FieldProps) {
+  return (
+    <View>
+      <View style={[styles.field, error && styles.fieldError]}>
+        <View style={styles.fieldIcon}>{icon}</View>
+        <TextInput accessibilityLabel={label} autoCapitalize={autoCapitalize} keyboardType={keyboardType} onChangeText={onChangeText} placeholder={label} placeholderTextColor={colors.neutral[400]} secureTextEntry={secureTextEntry} style={styles.input} value={value} />
+        <View style={styles.fieldRight}>{right}</View>
+      </View>
+      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -358,7 +452,7 @@ const styles = StyleSheet.create({
   progressTrack: { backgroundColor: colors.neutral[100], borderRadius: 4, height: 4, overflow: 'hidden', width: 94 },
   progressValue: { backgroundColor: colors.primary[500], borderRadius: 4, height: '100%', width: '66%' },
   landing: { flex: 1, marginHorizontal: -20, overflow: 'hidden' },
-  landingBackgroundImage: { resizeMode: 'cover' },
+  landingBackgroundImage: { height: '100%', resizeMode: 'cover', width: '100%' },
   landingInner: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   topBar: { alignItems: 'center', justifyContent: 'center' },
   heroMessage: { alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.9)', borderColor: 'rgba(255,255,255,0.98)', borderRadius: radii.lg, borderWidth: 1, maxWidth: 350, paddingHorizontal: 20, paddingVertical: 18, width: '100%' },
@@ -383,29 +477,40 @@ const styles = StyleSheet.create({
   authSubtitle: { color: colors.neutral[500], fontFamily: 'System', fontSize: 14, lineHeight: 21, marginTop: 12 },
   form: { gap: 13 },
   field: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 57, paddingHorizontal: 14 },
+  fieldError: { borderColor: colors.error[500], borderWidth: 1.4 },
   fieldIcon: { marginRight: 10 },
   input: { color: colors.neutral[900], flex: 1, fontFamily: 'System', fontSize: 14, minHeight: 52 },
+  fieldErrorText: { color: colors.error[500], fontFamily: 'System', fontSize: 11, fontWeight: '600', marginTop: 6, paddingHorizontal: 3 },
+  checklist: { backgroundColor: colors.primary[50], borderRadius: radii.md, gap: 7, padding: 13 },
+  checklistRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  checklistBox: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[200], borderRadius: 6, borderWidth: 1, height: 17, justifyContent: 'center', width: 17 },
+  checklistBoxMet: { backgroundColor: colors.success[500], borderColor: colors.success[500] },
+  checklistLabel: { color: colors.neutral[700], fontFamily: 'System', fontSize: 11 },
+  checklistLabelMet: { color: colors.success[700], fontWeight: '700' },
   accountPicker: { backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, overflow: 'hidden' },
   accountSelect: { alignItems: 'center', flexDirection: 'row', minHeight: 57, paddingHorizontal: 14 },
   accountPickerIcon: { marginRight: 10 },
   accountPickerCopy: { flex: 1 },
   accountPickerLabel: { color: colors.neutral[400], fontFamily: 'System', fontSize: 10, fontWeight: '700' },
   accountPickerValue: { color: colors.neutral[900], fontFamily: 'System', fontSize: 14, fontWeight: '700', marginTop: 3 },
+  accountPickerPlaceholder: { color: colors.neutral[400], fontWeight: '600' },
   accountOptions: { borderColor: colors.neutral[100], borderTopWidth: 1, padding: 6 },
   accountOption: { alignItems: 'center', borderRadius: 10, flexDirection: 'row', minHeight: 58, paddingHorizontal: 8 },
   accountOptionActive: { backgroundColor: colors.primary[50] },
   accountOptionIcon: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: 10, height: 34, justifyContent: 'center', marginRight: 10, width: 34 },
   accountOptionCopy: { flex: 1 },
   accountOptionTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 12, fontWeight: '800' },
-  accountOptionDescription: { color: colors.neutral[500], fontFamily: 'System', fontSize: 10, marginTop: 3 }, 
+  accountOptionDescription: { color: colors.neutral[500], fontFamily: 'System', fontSize: 10, marginTop: 3 },
   fieldRight: { marginLeft: 8 },
   formOptions: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 3 },
   forgotText: { color: colors.primary[500], fontFamily: 'System', fontSize: 12, fontWeight: '700' },
   demoHint: { color: colors.neutral[400], fontFamily: 'System', fontSize: 11 },
   termsRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 9, paddingVertical: 4 },
   checkbox: { alignItems: 'center', borderColor: colors.neutral[300], borderRadius: 6, borderWidth: 1, height: 20, justifyContent: 'center', marginTop: 1, width: 20 },
+  checkboxError: { borderColor: colors.error[500], borderWidth: 1.4 },
   checkboxActive: { backgroundColor: colors.primary[500], borderColor: colors.primary[500] },
-  termsText: { color: colors.neutral[500], flex: 1, fontFamily: 'System', fontSize: 12, lineHeight: 19 },
+  termsCopy: { flex: 1 },
+  termsText: { color: colors.neutral[500], fontFamily: 'System', fontSize: 12, lineHeight: 19 },
   termsLink: { color: colors.primary[500], fontWeight: '700' },
   errorText: { backgroundColor: colors.error[50], borderRadius: 10, color: colors.error[700], fontFamily: 'System', fontSize: 12, lineHeight: 18, paddingHorizontal: 12, paddingVertical: 10 },
   submitButton: { marginTop: 5 },
