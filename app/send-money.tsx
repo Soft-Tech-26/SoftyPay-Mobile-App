@@ -166,6 +166,7 @@ const styles = StyleSheet.create({
   label: { color: colors.neutral[700], fontFamily: 'System', fontSize: 12, fontWeight: '700', marginBottom: 9, marginTop: 24 },
   field: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 57, paddingHorizontal: 14 },
   fieldError: { borderColor: colors.error[500], borderWidth: 1.4 },
+  fieldIcon: { marginRight: 10 },
   scanButton: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: 10, flexDirection: 'row', gap: 4, marginLeft: 7, paddingHorizontal: 9, paddingVertical: 7 },
   scanButtonText: { color: colors.primary[500], fontFamily: 'System', fontSize: 10, fontWeight: '800' },
   input: { color: colors.neutral[900], flex: 1, fontFamily: 'System', fontSize: 14, minHeight: 52 },

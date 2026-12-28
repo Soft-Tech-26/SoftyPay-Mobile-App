@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, Image as ImageIcon, Keyboard, RotateCcw, ScanLine, ShieldCheck, UserRound, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radii } from '@/constants/theme';

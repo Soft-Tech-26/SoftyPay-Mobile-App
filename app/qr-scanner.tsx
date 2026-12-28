@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: colors.neutral[0], fontFamily: 'System', fontSize: 13, fontWeight: '800' },
   secondaryButton: { padding: 16 },
   secondaryButtonText: { color: colors.primary[500], fontFamily: 'System', fontSize: 12, fontWeight: '800' },
-  dimOverlay: { backgroundColor: 'rgba(0,0,0,0.28)', ...StyleSheet.absoluteFillObject },
+  dimOverlay: { backgroundColor: 'rgba(0,0,0,0.28)', bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
   topBar: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingHorizontal: 18 },
   iconButton: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderColor: 'rgba(255,255,255,0.24)', borderRadius: 20, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
   topCopy: { flex: 1 },
