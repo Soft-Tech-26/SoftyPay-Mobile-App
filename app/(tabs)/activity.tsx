@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDownLeft, ArrowUpRight, Bell, CalendarDays, ChevronRight, Search, SlidersHorizontal, WalletCards } from 'lucide-react-native';
 import { colors, radii } from '@/constants/theme';
 import { transactions } from '@/constants/demo';
@@ -10,6 +11,7 @@ type Filter = (typeof filters)[number];
 export default function ActivityScreen() {
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
+  const insets = useSafeAreaInsets();
   const filtered = useMemo(() => transactions.filter((transaction) => {
     const matchesQuery = `${transaction.title} ${transaction.subtitle}`.toLowerCase().includes(query.toLowerCase());
     if (filter === 'All') return matchesQuery;
@@ -20,7 +22,7 @@ export default function ActivityScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><View><Text style={styles.eyebrow}>YOUR MONEY TRAIL</Text><Text style={styles.title}>Activity</Text></View><View style={styles.iconButton}><Bell color={colors.neutral[900]} size={20} /><View style={styles.dot} /></View></View>
         <View style={styles.summary}><View><Text style={styles.summaryLabel}>This month</Text><Text style={styles.summaryValue}>₦48,250.00</Text></View><View style={styles.summaryRight}><Text style={styles.summaryLabel}>Transactions</Text><Text style={styles.summaryValueSmall}>24</Text></View></View>
         <View style={styles.searchRow}><View style={styles.searchBox}><Search color={colors.neutral[400]} size={18} /><TextInput onChangeText={setQuery} placeholder="Search activity" placeholderTextColor={colors.neutral[400]} style={styles.searchInput} value={query} /></View><View style={styles.filterButton}><SlidersHorizontal color={colors.primary[500]} size={19} /></View></View>

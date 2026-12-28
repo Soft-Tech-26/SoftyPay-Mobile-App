@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Activity, ArrowDownLeft, ArrowUpRight, BusFront, ChevronRight, Clock, MapPin, TrendingUp, Users } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -40,6 +41,7 @@ export default function AnalysisScreen() {
   const [notice, setNotice] = useState('');
   const entrance = useSharedValue(22);
   const opacity = useSharedValue(0);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     entrance.value = withDelay(80, withTiming(0, { duration: 550, easing: Easing.out(Easing.cubic) }));
@@ -55,7 +57,7 @@ export default function AnalysisScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <Animated.View style={entranceStyle}>
           <View style={styles.header}>
             <View>
