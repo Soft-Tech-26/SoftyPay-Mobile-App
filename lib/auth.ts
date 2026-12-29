@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
 import { canUnlockWithBiometrics, clearBiometricDeviceState } from './biometric';
 import { clearLastAccount, saveLastAccount } from './lastAccount';
+import { recordCurrentDeviceSession, revokeCurrentDeviceSession } from './sessions';
 
 type LoginInput = {
   credential: string;
@@ -94,6 +95,7 @@ export async function logIn({ credential, password }: LoginInput): Promise<AuthR
     const { data, error } = await supabase.auth.signInWithPassword(credentials);
     if (error) return authError(readableAuthError(error.message));
     await ensureAccountData();
+    await recordCurrentDeviceSession();
     const userId = data.user?.id ?? null;
     if (userId) await rememberLastAccount(userId);
     return { error: null, requiresConfirmation: false, userId };
@@ -108,6 +110,7 @@ export async function logOut(): Promise<void> {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user?.id;
     if (userId) await clearBiometricDeviceState(userId);
+    await revokeCurrentDeviceSession();
   } catch {
     // sign-out proceeds even if the local cleanup fails
   }
@@ -160,6 +163,7 @@ export async function register({ accountType, fullName, email, phone, password }
     if (error) return authError(readableAuthError(error.message));
     if (!data.session) return { error: 'Your account was created. Check your email to finish verification before logging in.', requiresConfirmation: true };
     const userId = data.user?.id ?? null;
+    await recordCurrentDeviceSession();
     if (userId) await rememberLastAccount(userId);
     return { error: null, requiresConfirmation: false, userId };
   } catch {
