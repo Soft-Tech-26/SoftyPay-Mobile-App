@@ -12,7 +12,9 @@ type WelcomeBackScreenProps = {
   account: LastAccount;
   fingerprintAvailable: boolean;
   onFingerprint: () => void;
+  fingerprintError: string;
   onPasswordSubmit: (password: string) => void;
+  onForgotPassword: () => void;
   passwordLoading: boolean;
   passwordError: string;
   onUseOtherAccount: () => void;
@@ -28,7 +30,9 @@ export function WelcomeBackScreen({
   account,
   fingerprintAvailable,
   onFingerprint,
+  fingerprintError,
   onPasswordSubmit,
+  onForgotPassword,
   passwordLoading,
   passwordError,
   onUseOtherAccount,
@@ -37,8 +41,8 @@ export function WelcomeBackScreen({
   const [showPasswordForm, setShowPasswordForm] = useState(!fingerprintAvailable);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const formOpacity = useSharedValue(0);
-  const formHeight = useSharedValue(0);
+  const formOpacity = useSharedValue(fingerprintAvailable ? 0 : 1);
+  const formHeight = useSharedValue(fingerprintAvailable ? 0 : 1);
 
   const revealForm = () => {
     setShowPasswordForm(true);
@@ -52,11 +56,13 @@ export function WelcomeBackScreen({
   }));
 
   const initials = `${account.firstName[0] ?? account.email[0] ?? 'S'}${account.lastName[0] ?? ''}`.toUpperCase();
+  const contact = account.phone ? maskPhone(account.phone) : maskEmail(account.email);
 
   return (
     <View style={[styles.page, { paddingTop: insets.top + 12 }]}>
       <View style={styles.topBar}>
         <SoftPayLogo size={34} compact />
+        <Pressable accessibilityRole="button" onPress={onUseOtherAccount}><Text style={styles.switchAccount}>Switch Account</Text></Pressable>
       </View>
       <View style={styles.center}>
         <View style={styles.avatar}>
@@ -64,21 +70,24 @@ export function WelcomeBackScreen({
           <View style={styles.onlineDot} />
         </View>
         <Text style={styles.name}>{account.firstName || 'Welcome back'}</Text>
-        <Text style={styles.email}>{maskEmail(account.email)}</Text>
+        <Text style={styles.email}>{contact}</Text>
+        <View style={styles.protectionPill}><ShieldCheck color={colors.success[500]} size={14} /><Text style={styles.protectionText}>Auto-Logout Protection</Text></View>
 
         {fingerprintAvailable ? (
-          <Pressable accessibilityLabel="Log in with fingerprint" onPress={onFingerprint} style={styles.fingerprintButton}>
-            <Fingerprint color={colors.primary[500]} size={64} strokeWidth={1.5} />
+          <Pressable accessibilityLabel="Verify fingerprint" onPress={onFingerprint} style={styles.fingerprintButton}>
+            <Fingerprint color={colors.primary[500]} size={56} strokeWidth={1.5} />
+            <Text style={styles.fingerprintButtonText}>Verify Fingerprint</Text>
           </Pressable>
         ) : null}
+        {fingerprintError ? <Text style={styles.fingerprintError}>{fingerprintError}</Text> : null}
 
         {showPasswordForm ? (
           <Animated.View style={[styles.passwordArea, formStyle]}>
-            <View style={styles.dividerRow}>
+            {fingerprintAvailable ? <View style={styles.dividerRow}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>or log in with password</Text>
               <View style={styles.dividerLine} />
-            </View>
+            </View> : null}
             <View style={styles.field}>
               <View style={styles.fieldIcon}><LockKeyhole color={colors.neutral[500]} size={18} /></View>
               <TextInput
@@ -96,6 +105,7 @@ export function WelcomeBackScreen({
               </Pressable>
             </View>
             {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
+            <Pressable accessibilityRole="button" onPress={onForgotPassword} style={styles.forgotLink}><Text style={styles.forgotText}>Forgot password?</Text></Pressable>
             <PrimaryButton
               label="Log in"
               loading={passwordLoading}
@@ -111,7 +121,7 @@ export function WelcomeBackScreen({
       </View>
       <View style={styles.footer}>
         <Pressable accessibilityRole="button" onPress={onUseOtherAccount}>
-          <Text style={styles.otherAccountText}>Not you? Use a different account</Text>
+          <Text style={styles.otherAccountText}>Use a different account</Text>
         </Pressable>
         <View style={styles.safeRow}>
           <ShieldCheck color={colors.success[500]} size={14} />
@@ -124,15 +134,22 @@ export function WelcomeBackScreen({
 
 const styles = StyleSheet.create({
   page: { backgroundColor: colors.neutral[50], flex: 1, paddingHorizontal: 20 },
-  topBar: { alignItems: 'center', justifyContent: 'center' },
+  topBar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  switchAccount: { color: colors.neutral[900], fontFamily: 'System', fontSize: 14, fontWeight: '600' },
   center: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   avatar: { alignItems: 'center', backgroundColor: colors.primary[100], borderColor: colors.neutral[0], borderRadius: 44, borderWidth: 3, elevation: 6, height: 88, justifyContent: 'center', shadowColor: colors.primary[700], shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.14, shadowRadius: 14, width: 88 },
   avatarText: { color: colors.primary[700], fontFamily: 'System', fontSize: 28, fontWeight: '800' },
   onlineDot: { backgroundColor: colors.success[500], borderColor: colors.neutral[0], borderRadius: 8, borderWidth: 2, bottom: 2, height: 15, position: 'absolute', right: 2, width: 15 },
   name: { color: colors.neutral[900], fontFamily: 'System', fontSize: 20, fontWeight: '800', marginTop: 16 },
-  email: { color: colors.neutral[500], fontFamily: 'System', fontSize: 12, marginTop: 6 },
-  fingerprintButton: { alignItems: 'center', backgroundColor: colors.primary[50], borderColor: colors.primary[100], borderRadius: radii.lg, borderWidth: 1, elevation: 4, height: 104, justifyContent: 'center', marginTop: 34, shadowColor: colors.primary[700], shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 16, width: 104 },
+  email: { color: colors.neutral[900], fontFamily: 'System', fontSize: 22, marginTop: 23 },
+  protectionPill: { alignItems: 'center', backgroundColor: colors.success[50], borderRadius: radii.pill, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8 },
+  protectionText: { color: colors.success[500], fontFamily: 'System', fontSize: 12, fontWeight: '700' },
+  fingerprintButton: { alignItems: 'center', height: 148, justifyContent: 'center', marginTop: 34, width: 220 },
+  fingerprintButtonText: { backgroundColor: colors.primary[500], borderRadius: radii.md, color: colors.neutral[0], fontFamily: 'System', fontSize: 15, fontWeight: '700', marginTop: 16, paddingHorizontal: 24, paddingVertical: 14 },
+  fingerprintError: { color: colors.error[700], fontFamily: 'System', fontSize: 12, lineHeight: 18, marginTop: 12, textAlign: 'center' },
   passwordArea: { alignSelf: 'stretch', marginTop: 26 },
+  forgotLink: { alignSelf: 'flex-end', marginTop: 10, padding: 4 },
+  forgotText: { color: colors.primary[500], fontFamily: 'System', fontSize: 12, fontWeight: '700' },
   dividerRow: { alignItems: 'center', flexDirection: 'row', marginBottom: 18 },
   dividerLine: { backgroundColor: colors.neutral[200], flex: 1, height: 1 },
   dividerText: { color: colors.neutral[400], fontFamily: 'System', fontSize: 11, marginHorizontal: 12 },
@@ -148,3 +165,9 @@ const styles = StyleSheet.create({
   safeRow: { alignItems: 'center', flexDirection: 'row', gap: 5, marginTop: 14 },
   safeText: { color: colors.neutral[400], fontFamily: 'System', fontSize: 10 },
 });
+
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return phone;
+  return `(${digits.slice(0, 3)} **** ${digits.slice(-4)})`;
+}

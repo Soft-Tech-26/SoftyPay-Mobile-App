@@ -77,6 +77,7 @@ async function rememberLastAccount(userId: string): Promise<void> {
       firstName: parts[0] ?? '',
       lastName: parts.slice(1).join(' ') || (parts[0] ?? ''),
       email: typeof user?.email === 'string' ? user.email : '',
+      phone: typeof metadata.phone === 'string' ? metadata.phone : '',
       fingerprintEnabled: fingerprint,
     });
   } catch {

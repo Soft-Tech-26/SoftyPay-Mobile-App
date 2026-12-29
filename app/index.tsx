@@ -48,6 +48,7 @@ export default function EntryScreen() {
   const [lastAccount, setLastAccount] = useState<LastAccount | null>(null);
   const [welcomePasswordLoading, setWelcomePasswordLoading] = useState(false);
   const [welcomePasswordError, setWelcomePasswordError] = useState('');
+  const [welcomeFingerprintError, setWelcomeFingerprintError] = useState('');
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const logoScale = useSharedValue(0.7);
@@ -103,6 +104,7 @@ export default function EntryScreen() {
           router.replace('/(tabs)' as never);
           return;
         }
+        setWelcomeFingerprintError('Fingerprint verification was not completed. Try again or use your password.');
       }
     })();
     return () => {
@@ -117,6 +119,7 @@ export default function EntryScreen() {
     }
     setWelcomePasswordLoading(true);
     setWelcomePasswordError('');
+    setWelcomeFingerprintError('');
     const result = await logIn({ credential: lastAccount?.email ?? '', password });
     setWelcomePasswordLoading(false);
     if (result.error) {
@@ -127,8 +130,10 @@ export default function EntryScreen() {
   };
 
   const handleWelcomeFingerprint = async () => {
+    setWelcomeFingerprintError('');
     const { unlocked } = await loginWithBiometrics();
     if (unlocked) router.replace('/(tabs)' as never);
+    else setWelcomeFingerprintError('Fingerprint verification was not completed. Try again or use your password.');
   };
 
   const handleFingerprintLogin = async () => {
@@ -260,7 +265,9 @@ export default function EntryScreen() {
           account={lastAccount}
           fingerprintAvailable={fingerprintAvailable}
           onFingerprint={handleWelcomeFingerprint}
+          fingerprintError={welcomeFingerprintError}
           onPasswordSubmit={handleWelcomePassword}
+          onForgotPassword={() => router.push('/forgot-password' as never)}
           passwordLoading={welcomePasswordLoading}
           passwordError={welcomePasswordError}
           onUseOtherAccount={clearRememberedAccount}

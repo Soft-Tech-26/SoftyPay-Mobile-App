@@ -9,6 +9,7 @@ import { colors, radii } from '@/constants/theme';
 import { fetchOwnProfile, fetchOwnWallet, formatNaira, greetingFor, initialsFor, type SoftypayProfile, type SoftypayWallet } from '@/lib/profile';
 import { fetchRecentTransactions, formatTransactionTime, transactionSubtitle, transactionTitle, type TransactionRow } from '@/lib/money';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
+import { SoftPayQrCode } from '@/components/SoftPayQrCode';
 
 export default function HomeScreen() {
   const [balanceVisible, setBalanceVisible] = useState(true);
@@ -98,7 +99,7 @@ export default function HomeScreen() {
           {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Sparkles color={colors.primary[500]} size={16} /><Text style={styles.noticeText}>{notice}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}
 
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Your personal QR</Text><Pressable onPress={() => router.push('/(tabs)/scan' as never)}><Text style={styles.viewLink}>View QR</Text></Pressable></View>
-          <View style={styles.qrCard}><View style={styles.qrPreview}><QrCode color={colors.primary[500]} size={52} strokeWidth={1.8} /></View><View style={styles.qrCopy}><Text style={styles.qrTitle}>Get paid instantly</Text><Text style={styles.qrSubtitle}>Share your QR or account details to receive money.</Text></View></View>
+          <View style={styles.qrCard}><View style={styles.qrPreview}>{profile?.email ? <SoftPayQrCode size={64} value={`softypay:pay:${profile.email}`} /> : <QrCode color={colors.primary[500]} size={52} strokeWidth={1.8} />}</View><View style={styles.qrCopy}><Text style={styles.qrTitle}>Get paid instantly</Text><Text style={styles.qrSubtitle}>Share your QR or account details to receive money.</Text></View></View>
 
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Recent activity</Text><Pressable onPress={() => router.push('/(tabs)/activity' as never)}><Text style={styles.viewLink}>See all</Text></Pressable></View>
           <View style={styles.activityCard}>
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 16, fontWeight: '800' },
   viewLink: { color: colors.primary[500], fontFamily: 'System', fontSize: 12, fontWeight: '800' },
   qrCard: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: 13, padding: 13 },
-  qrPreview: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: 13, height: 64, justifyContent: 'center', width: 64 },
+  qrPreview: { alignItems: 'center', backgroundColor: colors.neutral[0], borderRadius: 13, height: 64, justifyContent: 'center', overflow: 'hidden', width: 64 },
   qrCopy: { flex: 1 },
   qrTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 13, fontWeight: '800' },
   qrSubtitle: { color: colors.neutral[500], fontFamily: 'System', fontSize: 11, lineHeight: 16, marginTop: 4 },

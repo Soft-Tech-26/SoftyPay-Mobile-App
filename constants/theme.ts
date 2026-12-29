@@ -1,63 +1,94 @@
-export const colors = {
-  primary: {
-    50: '#EEF6FF',
-    100: '#DDEBFF',
-    300: '#8DBBFF',
-    500: '#0866F5',
-    600: '#0756D9',
-    700: '#0646B4',
-    900: '#09275F',
-  },
-  secondary: {
-    400: '#238BFF',
-    500: '#14B8FF',
-    600: '#0B9FE5',
-  },
-  accent: {
-    400: '#64D7FF',
-    500: '#00C2FF',
-  },
-  success: {
-    50: '#EAFBF4',
-    500: '#16B875',
-    700: '#0D8C58',
-  },
-  warning: {
-    50: '#FFF7E7',
-    500: '#F2A92B',
-    700: '#B76A04',
-  },
-  error: {
-    50: '#FFF0F1',
-    500: '#E5484D',
-    700: '#B72835',
-  },
-  neutral: {
-    0: '#FFFFFF',
-    50: '#F7F9FD',
-    100: '#EEF2F8',
-    200: '#E1E7F0',
-    300: '#CBD4E1',
-    400: '#A7B3C5',
-    500: '#7B879B',
-    700: '#43516A',
-    900: '#15213B',
-  },
-} as const;
+import { Appearance, Platform } from 'react-native';
 
-export const radii = {
-  sm: 12,
-  md: 18,
-  lg: 24,
-  xl: 30,
-  pill: 999,
-} as const;
+export type ThemePreference = 'light' | 'dark' | 'system';
 
-export const spacing = {
-  xs: 8,
-  sm: 12,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 40,
-} as const;
+type ColorRamp = Record<string, string>;
+type ThemeColors = {
+  primary: ColorRamp;
+  secondary: ColorRamp;
+  accent: ColorRamp;
+  success: ColorRamp;
+  warning: ColorRamp;
+  error: ColorRamp;
+  neutral: ColorRamp;
+};
+
+const lightValues: ThemeColors = {
+  primary: { 50: '#EEF6FF', 100: '#DDEBFF', 300: '#8DBBFF', 500: '#0866F5', 600: '#0756D9', 700: '#0646B4', 900: '#09275F' },
+  secondary: { 400: '#238BFF', 500: '#14B8FF', 600: '#0B9FE5' },
+  accent: { 400: '#64D7FF', 500: '#00C2FF' },
+  success: { 50: '#EAFBF4', 500: '#16B875', 700: '#0D8C58' },
+  warning: { 50: '#FFF7E7', 500: '#F2A92B', 700: '#B76A04' },
+  error: { 50: '#FFF0F1', 500: '#E5484D', 700: '#B72835' },
+  neutral: { 0: '#FFFFFF', 50: '#F7F9FD', 100: '#EEF2F8', 200: '#E1E7F0', 300: '#CBD4E1', 400: '#A7B3C5', 500: '#7B879B', 700: '#43516A', 900: '#15213B' },
+};
+
+const darkValues: ThemeColors = {
+  primary: { 50: '#10284B', 100: '#173A6D', 300: '#6EA9FF', 500: '#4D91FF', 600: '#6EA9FF', 700: '#9AC2FF', 900: '#E7F0FF' },
+  secondary: { 400: '#4AA0FF', 500: '#2BC5FF', 600: '#20A9E6' },
+  accent: { 400: '#79DDFF', 500: '#36D0FF' },
+  success: { 50: '#103326', 500: '#27C98A', 700: '#72E0B3' },
+  warning: { 50: '#3A2C13', 500: '#FFC04D', 700: '#FFD98A' },
+  error: { 50: '#3A1D23', 500: '#FF7478', 700: '#FFB0B3' },
+  neutral: { 0: '#18202B', 50: '#0D131C', 100: '#202B39', 200: '#2C3949', 300: '#435267', 400: '#8291A5', 500: '#AAB6C6', 700: '#D0D9E5', 900: '#F4F7FB' },
+};
+
+function cssRamp(ramp: ColorRamp, name: string): ColorRamp {
+  const result: ColorRamp = {};
+  Object.keys(ramp).forEach((shade) => {
+    result[shade] = Platform.OS === 'web' ? `var(--softypay-${name}-${shade})` : ramp[shade];
+  });
+  return result;
+}
+
+function makeColors(values: ThemeColors): ThemeColors {
+  return {
+    primary: cssRamp(values.primary, 'primary'),
+    secondary: cssRamp(values.secondary, 'secondary'),
+    accent: cssRamp(values.accent, 'accent'),
+    success: cssRamp(values.success, 'success'),
+    warning: cssRamp(values.warning, 'warning'),
+    error: cssRamp(values.error, 'error'),
+    neutral: cssRamp(values.neutral, 'neutral'),
+  };
+}
+
+function setWebVariables(values: ThemeColors): void {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  Object.entries(values).forEach(([name, ramp]) => {
+    Object.entries(ramp).forEach(([shade, value]) => {
+      document.documentElement.style.setProperty(`--softypay-${name}-${shade}`, value);
+    });
+  });
+}
+
+export let colors: ThemeColors = makeColors(lightValues);
+let themeVersion = 0;
+let activePreference: ThemePreference = 'light';
+const listeners = new Set<(isDark: boolean) => void>();
+
+export function applyThemePreference(preference: ThemePreference, systemIsDark = Appearance.getColorScheme() === 'dark'): void {
+  activePreference = preference;
+  const isDark = preference === 'dark' || (preference === 'system' && systemIsDark);
+  const values = isDark ? darkValues : lightValues;
+  setWebVariables(values);
+  colors = makeColors(values);
+  themeVersion += 1;
+  listeners.forEach((listener) => listener(isDark));
+}
+
+export function getThemeVersion(): number {
+  return themeVersion;
+}
+
+export function getActiveThemePreference(): ThemePreference {
+  return activePreference;
+}
+
+export function subscribeToThemeChange(listener: (isDark: boolean) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const radii = { sm: 12, md: 18, lg: 24, xl: 30, pill: 999 } as const;
+export const spacing = { xs: 8, sm: 12, md: 16, lg: 24, xl: 32, xxl: 40 } as const;

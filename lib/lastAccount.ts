@@ -16,6 +16,7 @@ export type LastAccount = {
   firstName: string;
   lastName: string;
   email: string;
+  phone: string;
   fingerprintEnabled: boolean;
 };
 
@@ -45,6 +46,7 @@ export async function readLastAccount(): Promise<LastAccount | null> {
       firstName: typeof parsed.firstName === 'string' ? parsed.firstName : '',
       lastName: typeof parsed.lastName === 'string' ? parsed.lastName : '',
       email: typeof parsed.email === 'string' ? parsed.email : '',
+      phone: typeof parsed.phone === 'string' ? parsed.phone : '',
       fingerprintEnabled: parsed.fingerprintEnabled === true,
     };
   } catch {

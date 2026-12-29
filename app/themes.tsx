@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check } from 'lucide-react-native';
-import { colors, radii } from '@/constants/theme';
+import { applyThemePreference, colors, radii } from '@/constants/theme';
 import { readThemePreference, saveThemePreference, type ThemePreference } from '@/lib/preferences';
 
 const options: Array<{ value: ThemePreference; title: string; description?: string }> = [
@@ -16,10 +16,11 @@ export default function ThemesScreen() {
   const [selected, setSelected] = useState<ThemePreference>('light');
   const insets = useSafeAreaInsets();
 
-  useEffect(() => { void readThemePreference().then(setSelected); }, []);
+  useEffect(() => { void readThemePreference().then((value) => { setSelected(value); applyThemePreference(value); }); }, []);
 
   const chooseTheme = async (value: ThemePreference) => {
     setSelected(value);
+    applyThemePreference(value);
     await saveThemePreference(value);
   };
 
