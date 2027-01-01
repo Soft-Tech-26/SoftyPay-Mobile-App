@@ -8,8 +8,11 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import { colors, radii } from '@/constants/theme';
 import { fetchOwnProfile, fetchOwnWallet, formatNaira, greetingFor, initialsFor, type SoftypayProfile, type SoftypayWallet } from '@/lib/profile';
 import { fetchRecentTransactions, formatTransactionTime, transactionSubtitle, transactionTitle, type TransactionRow } from '@/lib/money';
+import { getSignedInUserId, hasUserDeclinedBiometrics, canUnlockWithBiometrics } from '@/lib/biometric';
+import { readLastAccount, saveLastAccount } from '@/lib/lastAccount';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 import { SoftPayQrCode } from '@/components/SoftPayQrCode';
+import { BiometricPromptCard } from '@/components/BiometricPromptCard';
 
 export default function HomeScreen() {
   const [balanceVisible, setBalanceVisible] = useState(true);
@@ -18,6 +21,7 @@ export default function HomeScreen() {
   const [wallet, setWallet] = useState<SoftypayWallet | null>(null);
   const [transactions, setTransactions] = useState<TransactionRow[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [biometricUserId, setBiometricUserId] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const entrance = useSharedValue(22);
   const opacity = useSharedValue(0);
@@ -40,6 +44,10 @@ export default function HomeScreen() {
       setWallet(walletResult);
       setTransactions(transactionsResult);
       setLoading(false);
+      if (!profileResult) return;
+      const declined = await hasUserDeclinedBiometrics(profileResult.id);
+      const alreadyEnabled = await canUnlockWithBiometrics(profileResult.id);
+      if (!cancelled && !declined && !alreadyEnabled) setBiometricUserId(profileResult.id);
     })();
     return () => {
       cancelled = true;
@@ -135,6 +143,22 @@ export default function HomeScreen() {
           </Pressable>
         </Animated.View>
       </ScrollView>
+      {biometricUserId ? (
+        <BiometricPromptCard
+          userId={biometricUserId}
+          onFinished={(outcome) => {
+            setBiometricUserId(null);
+            if (outcome === 'enabled') {
+              void (async () => {
+                const remembered = await readLastAccount();
+                if (remembered?.userId === biometricUserId && !remembered.fingerprintEnabled) {
+                  await saveLastAccount({ ...remembered, fingerprintEnabled: true });
+                }
+              })();
+            }
+          }}
+        />
+      ) : null}
     </View>
   );
 }

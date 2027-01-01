@@ -12,7 +12,7 @@ import { SoftPayLogo } from '@/components/SoftPayLogo';
 import { BiometricPromptCard } from '@/components/BiometricPromptCard';
 import { FingerprintLoginModal } from '@/components/FingerprintLoginModal';
 import { WelcomeBackScreen } from '@/components/WelcomeBackScreen';
-import { canUnlockWithBiometrics, hasUserDeclinedBiometrics, loginWithBiometrics, showBiometricPrompt } from '@/lib/biometric';
+import { canUnlockWithBiometrics, hasUserDeclinedBiometrics, loginWithBiometrics } from '@/lib/biometric';
 import { readLastAccount, type LastAccount } from '@/lib/lastAccount';
 import { logIn, register as registerUser } from '@/lib/auth';
 
@@ -236,6 +236,7 @@ export default function EntryScreen() {
       const alreadyEnabled = await canUnlockWithBiometrics(result.userId);
       if (!declined && !alreadyEnabled) {
         setBiometricUserId(result.userId);
+        router.replace('/(tabs)' as never);
         return;
       }
     }
@@ -341,13 +342,12 @@ export default function EntryScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
       )}
-      <BiometricPromptCard
-        userId={biometricUserId ?? ''}
-        onFinished={(outcome) => {
-          setBiometricUserId(null);
-          if (outcome === 'enabled') router.replace('/(tabs)' as never);
-        }}
-      />
+      {biometricUserId ? (
+        <BiometricPromptCard
+          userId={biometricUserId}
+          onFinished={() => setBiometricUserId(null)}
+        />
+      ) : null}
       <FingerprintLoginModal
         visible={fingerprintLoginOpen}
         onAuthenticated={handleFingerprintLogin}

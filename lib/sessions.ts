@@ -20,7 +20,7 @@ function createDeviceKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
 
-async function readDeviceKey(): Promise<string | null> {
+export async function readDeviceKey(): Promise<string | null> {
   try {
     return Platform.OS === 'web'
       ? globalThis.localStorage.getItem(deviceKeyName)

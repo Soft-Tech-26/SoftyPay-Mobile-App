@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { supabase } from './supabase';
+import { getDeviceKey, readDeviceKey } from './sessions';
 
 /*
 Fingerprint login, Opay-style. The database stores the per-ACCOUNT preference
@@ -79,10 +80,12 @@ export async function enableBiometricLogin(): Promise<void> {
   if (Platform.OS === 'web') return;
   const userId = await getSignedInUserId();
   if (!userId || !supabase) return;
+  const deviceKey = await getDeviceKey();
   const token = `${userId}:${Array.from({ length: 24 }, () => Math.random().toString(36)[2] ?? '0').join('')}`;
   try {
     await SecureStore.setItemAsync(userKey(userId, 'token'), token);
     await supabase.rpc('set_own_biometric_enabled', { p_enabled: true });
+    await supabase.rpc('link_own_biometric_device', { p_device_key: deviceKey });
   } catch {
     // secure store unavailable; the preference stays off rather than half-on
     await secureDelete(userKey(userId, 'token'));
@@ -95,6 +98,10 @@ export async function disableBiometricLogin(userId?: string): Promise<void> {
   await secureDelete(userKey(id, 'token'));
   if (!supabase) return;
   try {
+    const deviceKey = await readDeviceKey();
+    if (deviceKey) {
+      await supabase.rpc('unlink_own_biometric_device', { p_device_key: deviceKey });
+    }
     await supabase.rpc('set_own_biometric_enabled', { p_enabled: false });
   } catch {
     // local token is already gone; DB flag will reconcile on next login
@@ -135,7 +142,31 @@ export async function canUnlockWithBiometrics(userId?: string): Promise<boolean>
   if (!support.available) return false;
   try {
     const token = await SecureStore.getItemAsync(userKey(id, 'token'));
-    return Boolean(token);
+    if (!token) return false;
+    return !(await isCurrentDeviceRevoked());
+  } catch {
+    return false;
+  }
+}
+
+/*
+True when this installation's device session was revoked from the device
+management screen. A revoked device must not keep unlocking with the stored
+fingerprint token; the local row is refreshed at the next password login.
+*/
+export async function isCurrentDeviceRevoked(): Promise<boolean> {
+  if (!supabase) return false;
+  const deviceKey = await readDeviceKey();
+  if (!deviceKey) return false;
+  try {
+    const { data } = await supabase
+      .from('device_sessions')
+      .select('revoked_at')
+      .eq('device_key', deviceKey)
+      .order('last_seen_at', { ascending: false })
+      .limit(1)
+      .maybeSingle<{ revoked_at: string | null }>();
+    return Boolean(data?.revoked_at);
   } catch {
     return false;
   }
@@ -156,6 +187,7 @@ export async function loginWithBiometrics(): Promise<{ unlocked: boolean }> {
 
     const token = await SecureStore.getItemAsync(userKey(userId, 'token'));
     if (!token) return { unlocked: false };
+    if (await isCurrentDeviceRevoked()) return { unlocked: false };
 
     const promptSucceeded = await showBiometricPrompt('Log in to Softypay');
     if (!promptSucceeded) return { unlocked: false };
