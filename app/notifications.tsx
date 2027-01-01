@@ -33,7 +33,7 @@ export default function NotificationsScreen() {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.primary[900]} size={21} /></Pressable>
+          <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.primary[600]} size={21} /></Pressable>
           <Text style={styles.title}>Notifications</Text>
           <Pressable accessibilityLabel="Notification preferences" onPress={() => router.push('/settings' as never)}><Text style={styles.manageLink}>Manage</Text></Pressable>
         </View>

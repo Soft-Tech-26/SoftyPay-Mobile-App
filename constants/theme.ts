@@ -62,14 +62,58 @@ function setWebVariables(values: ThemeColors): void {
   });
 }
 
-export let colors: ThemeColors = makeColors(lightValues);
+// Read the saved preference synchronously (web localStorage is sync) so the
+// very first paint already matches the chosen theme and the OS scheme.
+function readInitialPreference(): ThemePreference {
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      const stored = window.localStorage.getItem('softypay.preference.theme');
+      if (stored === 'dark' || stored === 'light' || stored === 'system') return stored;
+    }
+  } catch {
+    // ignore storage failures and fall back to the system scheme
+  }
+  return 'system';
+}
+
+const initialPreference = readInitialPreference();
+const initialIsDark = initialPreference === 'dark' || (initialPreference === 'system' && Appearance.getColorScheme() === 'dark');
+const initialValues = initialIsDark ? darkValues : lightValues;
+
+export let colors: ThemeColors = makeColors(initialValues);
 let themeVersion = 0;
-let activePreference: ThemePreference = 'light';
+let activePreference: ThemePreference = initialPreference;
 const listeners = new Set<(isDark: boolean) => void>();
 
 // Paint the CSS variables before the first render on web so icons, text and
 // buttons are never invisible while the async stored preference loads.
-setWebVariables(lightValues);
+setWebVariables(initialValues);
+
+// Keep live-following the device scheme (system default) even before the root
+// layout mounts its own listener, and sync across browser tabs.
+if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  try {
+    const schemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSchemeChange = (event: MediaQueryListEvent): void => {
+      if (activePreference === 'system') {
+        applyThemePreference('system', event.matches);
+      }
+    };
+    if (typeof schemeQuery.addEventListener === 'function') {
+      schemeQuery.addEventListener('change', onSchemeChange);
+    }
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'softypay.preference.theme' && event.newValue) {
+        const next = event.newValue;
+        if (next === 'dark' || next === 'light' || next === 'system') {
+          applyThemePreference(next);
+        }
+      }
+    });
+  } catch {
+    // matchMedia unsupported: the root layout listener still covers changes
+  }
+}
 
 export function applyThemePreference(preference: ThemePreference, systemIsDark = Appearance.getColorScheme() === 'dark'): void {
   activePreference = preference;
