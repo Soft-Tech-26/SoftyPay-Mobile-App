@@ -18,6 +18,7 @@ export type LastAccount = {
   email: string;
   phone: string;
   fingerprintEnabled: boolean;
+  avatarUrl?: string | null;
 };
 
 export async function saveLastAccount(account: LastAccount): Promise<void> {
@@ -48,6 +49,7 @@ export async function readLastAccount(): Promise<LastAccount | null> {
       email: typeof parsed.email === 'string' ? parsed.email : '',
       phone: typeof parsed.phone === 'string' ? parsed.phone : '',
       fingerprintEnabled: parsed.fingerprintEnabled === true,
+      avatarUrl: typeof parsed.avatarUrl === 'string' && parsed.avatarUrl ? parsed.avatarUrl : null,
     };
   } catch {
     return null;

@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { canUnlockWithBiometrics, clearBiometricDeviceState } from './biometric';
 import { clearLastAccount, saveLastAccount } from './lastAccount';
 import { recordCurrentDeviceSession, revokeCurrentDeviceSession } from './sessions';
+import { supabase as supabaseClient } from './supabase';
 
 type LoginInput = {
   credential: string;
@@ -72,13 +73,34 @@ async function rememberLastAccount(userId: string): Promise<void> {
     const fullName = typeof metadata.full_name === 'string' ? metadata.full_name.trim() : '';
     const parts = fullName ? fullName.split(/\s+/) : [];
     const fingerprint = await canUnlockWithBiometrics(userId);
+    // Prefer the saved profile row: it also carries the avatar picture.
+    let avatarUrl: string | null = null;
+    let firstName = parts[0] ?? '';
+    let lastName = parts.slice(1).join(' ') || (parts[0] ?? '');
+    let phone = typeof metadata.phone === 'string' ? metadata.phone : '';
+    try {
+      const { data: profileRow } = await supabaseClient
+        .from('profiles')
+        .select('first_name, last_name, phone, avatar_url')
+        .eq('id', userId)
+        .maybeSingle<{ first_name: string; last_name: string; phone: string; avatar_url: string | null }>();
+      if (profileRow) {
+        if (profileRow.first_name) firstName = profileRow.first_name;
+        if (profileRow.last_name) lastName = profileRow.last_name;
+        if (profileRow.phone) phone = profileRow.phone;
+        avatarUrl = profileRow.avatar_url ?? null;
+      }
+    } catch {
+      // metadata fallback below is enough
+    }
     await saveLastAccount({
       userId,
-      firstName: parts[0] ?? '',
-      lastName: parts.slice(1).join(' ') || (parts[0] ?? ''),
+      firstName,
+      lastName,
       email: typeof user?.email === 'string' ? user.email : '',
-      phone: typeof metadata.phone === 'string' ? metadata.phone : '',
+      phone,
       fingerprintEnabled: fingerprint,
+      avatarUrl,
     });
   } catch {
     // falling back to the full login form is always acceptable
