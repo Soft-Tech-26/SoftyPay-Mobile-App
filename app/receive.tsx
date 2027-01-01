@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { Clipboard } from 'expo-clipboard';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, Copy, Download, Share2, ShieldCheck } from 'lucide-react-native';
@@ -41,8 +41,7 @@ export default function ReceiveScreen() {
 
   const copy = async (label: string, value: string) => {
     try {
-      await Clipboard.setStringAsync(value);
-      markCopied(label);
+      await Clipboard.setStringAsync(value);      markCopied(label);
     } catch {
       markCopied('');
     }

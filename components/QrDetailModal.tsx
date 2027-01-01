@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import type { View as RNView } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check, Download, Share2, X } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -17,7 +16,7 @@ type QrDetailModalProps = {
 };
 
 export function QrDetailModal({ open, email, name, onClose }: QrDetailModalProps) {
-  const qrWrapRef = useRef<RNView | null>(null);
+  const qrWrapRef = useRef<ComponentRef<typeof View> | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
   const opacity = useSharedValue(0);
