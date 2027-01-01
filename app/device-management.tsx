@@ -53,7 +53,7 @@ export default function DeviceManagementScreen() {
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.neutral[900]} size={22} /></Pressable><Text style={styles.title}>Device Management</Text><Pressable accessibilityLabel="Refresh devices" disabled={refreshing} onPress={() => void loadSessions(true)} style={styles.refresh}><RefreshCw color={colors.primary[500]} size={18} /></Pressable></View>
+        <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.primary[600]} size={22} /></Pressable><Text style={styles.title}>Device Management</Text><Pressable accessibilityLabel="Refresh devices" disabled={refreshing} onPress={() => void loadSessions(true)} style={styles.refresh}><RefreshCw color={colors.primary[500]} size={18} /></Pressable></View>
         <Text style={styles.intro}>Review the devices that have recently accessed your account and remove any you no longer trust.</Text>
         {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.noticeText}>{notice}</Text><Text style={styles.noticeDismiss}>Dismiss</Text></Pressable> : null}
 

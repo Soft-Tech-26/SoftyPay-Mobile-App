@@ -83,7 +83,7 @@ export default function ReceiveScreen() {
         <Animated.View style={entryStyle}>
           <View style={styles.header}>
             <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
-              <ChevronLeft color={colors.neutral[900]} size={22} />
+              <ChevronLeft color={colors.primary[600]} size={22} />
             </Pressable>
             <SoftPayLogo size={30} compact />
             <View style={styles.headerSpacer} />

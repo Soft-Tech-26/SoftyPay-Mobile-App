@@ -56,7 +56,7 @@ export default function ThemesScreen() {
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]}>
-        <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.neutral[900]} size={21} /></Pressable><Text style={styles.title}>Themes</Text></View>
+        <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.primary[600]} size={21} /></Pressable><Text style={styles.title}>Themes</Text></View>
         <View style={styles.options}>{options.map((option) => (
           <ThemeOption key={option.value} option={option} active={selected === option.value} onChoose={() => void chooseTheme(option.value)} />
         ))}</View>

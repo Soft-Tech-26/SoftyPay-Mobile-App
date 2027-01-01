@@ -102,7 +102,7 @@ export default function HomeScreen() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text><View style={styles.onlineDot} /></View>
               <View><Text style={styles.greeting}>{greetingFor()}</Text><Text style={styles.name}>{loading ? '…' : `${firstName}${profile?.last_name ? ` ${profile.last_name}` : ''}`}</Text></View>
             </View>
-            <Pressable accessibilityLabel="Notifications" onPress={() => router.push('/(tabs)/activity' as never)} style={styles.iconButton}><Bell color={colors.neutral[900]} size={20} />{unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}</Pressable>
+            <Pressable accessibilityLabel="Notifications" onPress={() => router.push('/(tabs)/activity' as never)} style={styles.iconButton}><Bell color={colors.primary[600]} size={20} />{unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}</Pressable>
           </View>
           {profile?.identity_verified ? (
             <View style={styles.verifiedRow}><ShieldCheck color={colors.success[500]} size={14} /><Text style={styles.verifiedText}>Identity verified</Text></View>

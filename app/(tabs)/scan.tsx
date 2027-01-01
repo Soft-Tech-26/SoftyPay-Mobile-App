@@ -91,7 +91,7 @@ export default function ScanScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.neutral[50] }]}>
-      <View style={[styles.header, { marginTop: insets.top + 18 }]}><View><Text style={[styles.eyebrow, { color: colors.primary[500] }]}>QUICK PAYMENTS</Text><Text style={[styles.title, { color: colors.neutral[900] }]}>Scan & Pay</Text></View><Pressable accessibilityLabel="Cancel scan" onPress={() => router.back()} style={[styles.close, { backgroundColor: colors.neutral[0] }]}><X color={colors.neutral[900]} size={20} /></Pressable></View>
+      <View style={[styles.header, { marginTop: insets.top + 18 }]}><View><Text style={[styles.eyebrow, { color: colors.primary[500] }]}>QUICK PAYMENTS</Text><Text style={[styles.title, { color: colors.neutral[900] }]}>Scan & Pay</Text></View><Pressable accessibilityLabel="Cancel scan" onPress={() => router.back()} style={[styles.close, { backgroundColor: colors.neutral[0] }]}><X color={colors.primary[600]} size={20} /></Pressable></View>
       {!scanned ? <>
         <View style={styles.cameraCard}>
           <LinearGradient colors={['#182D55', '#08152E']} style={StyleSheet.absoluteFill} />

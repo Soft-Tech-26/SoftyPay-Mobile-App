@@ -83,7 +83,7 @@ export default function ExtendedSettingsScreen() {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.neutral[900]} size={21} /></Pressable>
+          <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.primary[600]} size={21} /></Pressable>
           <Text style={styles.title}>Settings</Text>
         </View>
 
@@ -140,7 +140,7 @@ export default function ExtendedSettingsScreen() {
           <Pressable style={[styles.panelCard, { backgroundColor: colors.neutral[0] }]} onPress={() => undefined}>
             <View style={styles.panelHeader}>
               <Text style={styles.panelTitle}>{panel === 'feedback' ? 'Feedback & suggestions' : panel === 'changePin' ? 'Change payment PIN' : 'Security questions'}</Text>
-              <Pressable accessibilityLabel="Close" onPress={closePanel} style={styles.panelClose}><X color={colors.neutral[900]} size={18} /></Pressable>
+              <Pressable accessibilityLabel="Close" onPress={closePanel} style={styles.panelClose}><X color={colors.primary[600]} size={18} /></Pressable>
             </View>
             {panel === 'feedback' ? (
               <View>

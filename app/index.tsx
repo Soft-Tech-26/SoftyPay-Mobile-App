@@ -432,7 +432,7 @@ function AuthScreen(props: AuthScreenProps) {
     <Animated.View style={authEntryStyle}>
       <View style={styles.authScreen}>
         <View style={styles.authHeader}>
-          <Pressable accessibilityLabel="Go back" onPress={props.onBack} style={styles.backButton}><ChevronLeft color={colors.neutral[900]} size={22} /></Pressable>
+          <Pressable accessibilityLabel="Go back" onPress={props.onBack} style={styles.backButton}><ChevronLeft color={colors.primary[600]} size={22} /></Pressable>
           <SoftPayLogo size={32} compact />
           <View style={styles.headerSpacer} />
         </View>

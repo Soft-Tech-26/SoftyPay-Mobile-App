@@ -78,7 +78,7 @@ export default function ResetPasswordScreen() {
           <Animated.View style={entryStyle}>
             <View style={styles.header}>
               <Pressable accessibilityLabel="Go back to login" onPress={() => router.replace('/')} style={styles.backButton}>
-                <ChevronLeft color={colors.neutral[900]} size={22} />
+                <ChevronLeft color={colors.primary[600]} size={22} />
               </Pressable>
               <SoftPayLogo size={32} compact />
               <View style={styles.headerSpacer} />

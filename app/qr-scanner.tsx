@@ -48,7 +48,7 @@ export default function QrScannerScreen() {
   if (!permission.granted) {
     return (
       <View style={[styles.permissionPage, { paddingTop: insets.top + 24 }]}>
-        <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}><ArrowLeft color={colors.neutral[900]} size={22} /></Pressable>
+        <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}><ArrowLeft color={colors.primary[600]} size={22} /></Pressable>
         <View style={styles.permissionContent}><View style={styles.permissionIcon}><Flashlight color={colors.primary[500]} size={28} /></View><Text style={styles.permissionTitle}>Camera access needed</Text><Text style={styles.permissionBody}>Allow Softypay to use your camera so you can scan another user&apos;s payment code.</Text><Pressable onPress={requestPermission} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Allow camera</Text></Pressable><Pressable onPress={() => router.back()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Enter recipient manually</Text></Pressable></View>
       </View>
     );
