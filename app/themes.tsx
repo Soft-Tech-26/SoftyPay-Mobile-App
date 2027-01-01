@@ -13,7 +13,7 @@ const options: Array<{ value: ThemePreference; title: string; description?: stri
 ];
 
 export default function ThemesScreen() {
-  const [selected, setSelected] = useState<ThemePreference>('light');
+  const [selected, setSelected] = useState<ThemePreference>('system');
   const insets = useSafeAreaInsets();
 
   useEffect(() => { void readThemePreference().then((value) => { setSelected(value); applyThemePreference(value); }); }, []);

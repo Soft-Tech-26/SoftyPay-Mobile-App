@@ -4,21 +4,18 @@ import { Banknote, Building2, CheckCircle2, Clock, Copy, Landmark, RefreshCw, Sh
 import * as Clipboard from 'expo-clipboard';
 import { colors, radii } from '@/constants/theme';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { SearchablePicker } from '@/components/SearchablePicker';
+import { NIGERIAN_BANKS } from '@/lib/banks';
 import { fetchVirtualAccount, requestVirtualAccount, type VirtualAccount } from '@/lib/bankAccount';
 
 type SectionState = 'loading' | 'verification_required' | 'pending' | 'assigned' | 'failed' | 'unavailable';
 
-const NigerianBanks = [
-  { name: 'Access Bank', code: '044' },
-  { name: 'First Bank of Nigeria', code: '011' },
-  { name: 'Guaranty Trust Bank', code: '058' },
-  { name: 'United Bank for Africa', code: '033' },
-  { name: 'Zenith Bank', code: '057' },
-  { name: 'Fidelity Bank', code: '070' },
-  { name: 'Sterling Bank', code: '232' },
-  { name: 'Wema Bank', code: '035' },
-  { name: 'Kuda Microfinance Bank', code: '50211' },
-  { name: 'Opay Digital Services', code: '999992' },
+const NigerianBanks = NIGERIAN_BANKS;
+
+const idTypeOptions = [
+  { value: 'bvn', label: 'BVN', hint: 'Bank Verification Number (11 digits)' },
+  { value: 'nin', label: 'NIN', hint: 'National Identification Number (11 digits)' },
+  { value: 'both', label: 'Both NIN and BVN', hint: 'Provide both numbers' },
 ];
 
 export function MyBankAccountSection() {
@@ -26,9 +23,11 @@ export function MyBankAccountSection() {
   const [account, setAccount] = useState<VirtualAccount | null>(null);
   const [notice, setNotice] = useState('');
   const [verifyOpen, setVerifyOpen] = useState(false);
+  const [idType, setIdType] = useState<string | null>(null);
   const [bvn, setBvn] = useState('');
+  const [nin, setNin] = useState('');
   const [bankAccountNumber, setBankAccountNumber] = useState('');
-  const [bankName, setBankName] = useState(NigerianBanks[0].name);
+  const [bankName, setBankName] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [verifyError, setVerifyError] = useState('');
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,8 +75,16 @@ export function MyBankAccountSection() {
 
   const handleVerificationSubmit = async () => {
     setVerifyError('');
-    if (!/^\d{11}$/.test(bvn.trim())) {
+    if (!idType) {
+      setVerifyError('Choose the ID type you want to verify with.');
+      return;
+    }
+    if ((idType === 'bvn' || idType === 'both') && !/^\d{11}$/.test(bvn.trim())) {
       setVerifyError('Enter your 11-digit BVN.');
+      return;
+    }
+    if ((idType === 'nin' || idType === 'both') && !/^\d{11}$/.test(nin.trim())) {
+      setVerifyError('Enter your 11-digit NIN.');
       return;
     }
     if (!/^\d{10}$/.test(bankAccountNumber.trim())) {
@@ -105,6 +112,7 @@ export function MyBankAccountSection() {
 
     setVerifyOpen(false);
     setBvn('');
+    setNin('');
     setBankAccountNumber('');
     if (result.virtualAccount) setAccount(result.virtualAccount);
     setState('pending');
@@ -241,20 +249,51 @@ export function MyBankAccountSection() {
               </Text>
             </View>
 
-            <Text style={styles.fieldLabel}>Bank Verification Number (BVN)</Text>
-            <View style={styles.field}>
-              <TextInput
-                accessibilityLabel="Bank Verification Number"
-                keyboardType="number-pad"
-                maxLength={11}
-                onChangeText={setBvn}
-                placeholder="11-digit BVN"
-                placeholderTextColor={colors.neutral[400]}
-                secureTextEntry
-                style={styles.input}
-                value={bvn}
-              />
-            </View>
+            <SearchablePicker
+              label="ID type"
+              onSelect={setIdType}
+              options={idTypeOptions}
+              placeholder="Choose ID type"
+              value={idType}
+            />
+
+            {(idType === 'bvn' || idType === 'both') ? (
+              <>
+                <Text style={styles.fieldLabel}>Bank Verification Number (BVN)</Text>
+                <View style={styles.field}>
+                  <TextInput
+                    accessibilityLabel="Bank Verification Number"
+                    keyboardType="number-pad"
+                    maxLength={11}
+                    onChangeText={setBvn}
+                    placeholder="11-digit BVN"
+                    placeholderTextColor={colors.neutral[400]}
+                    secureTextEntry
+                    style={styles.input}
+                    value={bvn}
+                  />
+                </View>
+              </>
+            ) : null}
+
+            {(idType === 'nin' || idType === 'both') ? (
+              <>
+                <Text style={styles.fieldLabel}>National Identification Number (NIN)</Text>
+                <View style={styles.field}>
+                  <TextInput
+                    accessibilityLabel="National Identification Number"
+                    keyboardType="number-pad"
+                    maxLength={11}
+                    onChangeText={setNin}
+                    placeholder="11-digit NIN"
+                    placeholderTextColor={colors.neutral[400]}
+                    secureTextEntry
+                    style={styles.input}
+                    value={nin}
+                  />
+                </View>
+              </>
+            ) : null}
 
             <Text style={styles.fieldLabel}>Bank-linked account number</Text>
             <View style={styles.field}>
@@ -270,18 +309,14 @@ export function MyBankAccountSection() {
               />
             </View>
 
-            <Text style={styles.fieldLabel}>Your bank</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bankScroller}>
-              {NigerianBanks.map((bank) => (
-                <Pressable
-                  key={bank.code}
-                  onPress={() => setBankName(bank.name)}
-                  style={[styles.bankChip, bankName === bank.name && styles.bankChipActive]}
-                >
-                  <Text style={[styles.bankChipText, bankName === bank.name && styles.bankChipTextActive]}>{bank.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
+            <SearchablePicker
+              label="Your bank"
+              onSelect={(value) => setBankName(value)}
+              options={NigerianBanks.map((bank) => ({ value: bank.name, label: bank.name, hint: `Code ${bank.code}` }))}
+              placeholder="Choose your bank"
+              searchPlaceholder="Search banks…"
+              value={bankName}
+ />
 
             {verifyError ? <Text style={styles.errorText}>{verifyError}</Text> : null}
 
@@ -347,11 +382,6 @@ const styles = StyleSheet.create({
   fieldLabel: { color: colors.neutral[700], fontFamily: 'System', fontSize: 11, fontWeight: '700', marginBottom: 8, marginTop: 18 },
   field: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 55, paddingHorizontal: 14 },
   input: { color: colors.neutral[900], flex: 1, fontFamily: 'System', fontSize: 14, minHeight: 50 },
-  bankScroller: { marginTop: 2 },
-  bankChip: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[200], borderRadius: radii.pill, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 9 },
-  bankChipActive: { backgroundColor: colors.primary[500], borderColor: colors.primary[500] },
-  bankChipText: { color: colors.neutral[700], fontFamily: 'System', fontSize: 11, fontWeight: '600' },
-  bankChipTextActive: { color: colors.neutral[0], fontWeight: '800' },
   errorText: { backgroundColor: colors.error[50], borderRadius: 10, color: colors.error[700], fontFamily: 'System', fontSize: 12, lineHeight: 18, marginTop: 16, paddingHorizontal: 12, paddingVertical: 10 },
   modalFootnote: { color: colors.neutral[400], fontFamily: 'System', fontSize: 10, lineHeight: 15, marginTop: 13, paddingBottom: 30, textAlign: 'center' },
 });

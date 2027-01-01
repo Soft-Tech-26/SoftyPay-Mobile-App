@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Appearance } from 'react-native';
 import { Asset } from 'expo-asset';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
-import { applyThemePreference, getThemeVersion, subscribeToThemeChange } from '@/constants/theme';
+import { applyThemePreference, getActiveThemePreference, getThemeVersion, subscribeToThemeChange } from '@/constants/theme';
 import { readThemePreference } from '@/lib/preferences';
 
 const logoImage = require('@/assets/images/file_0000000062ac91f4acac5cb41b5001d4.png');
@@ -27,6 +27,9 @@ export default function RootLayout() {
       setDarkMode(preference === 'dark' || (preference === 'system' && Appearance.getColorScheme() === 'dark'));
       setThemeVersion(getThemeVersion());
     });
+    const appearanceSubscription = Appearance.addChangeListener((preferences) => {
+      applyThemePreference(getActiveThemePreference(), preferences.colorScheme === 'dark');
+    });
     const unsubscribe = subscribeToThemeChange((isDark) => {
       setDarkMode(isDark);
       setThemeVersion(getThemeVersion());
@@ -34,6 +37,7 @@ export default function RootLayout() {
     return () => {
       mounted = false;
       unsubscribe();
+      appearanceSubscription.remove();
     };
   }, []);
 

@@ -24,7 +24,7 @@ async function write(key: string, value: string): Promise<void> {
 
 export async function readThemePreference(): Promise<ThemePreference> {
   const value = await read(themeKey);
-  return value === 'dark' || value === 'system' ? value : 'light';
+  return value === 'dark' || value === 'light' ? value : 'system';
 }
 
 export async function saveThemePreference(value: ThemePreference): Promise<void> {

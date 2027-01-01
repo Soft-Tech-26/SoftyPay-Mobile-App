@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowDownToLine, ArrowUpFromLine, Banknote, Building2, ChevronRight, CreditCard, Info, Landmark, Plus, WalletCards } from 'lucide-react-native';
+import { ArrowDownToLine, ArrowUpFromLine, Building2, ChevronRight, CreditCard, Info, Landmark, Plus, WalletCards } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '@/constants/theme';
@@ -17,7 +17,6 @@ const fundingMethods = [
 
 export default function WalletScreen() {
   const [method, setMethod] = useState('Bank transfer');
-  const [showNotice, setShowNotice] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -37,8 +36,7 @@ export default function WalletScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 18 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><View><Text style={styles.eyebrow}>WALLET CENTRE</Text><Text style={styles.title}>Your wallet</Text></View><View style={styles.help}><Info color={colors.primary[500]} size={18} /></View></View>
         <LinearGradient colors={[colors.primary[700], colors.primary[500]]} style={styles.walletCard}><View style={styles.cardPattern} /><Text style={styles.walletLabel}>Total available</Text><Text style={styles.walletBalance}>{balance === null ? '…' : formatNaira(balance)}</Text><View style={styles.walletFooter}><View><Text style={styles.walletMeta}>Available to spend</Text><Text style={styles.walletId}>{balance === null ? '' : 'Softypay Wallet · NGN'}</Text></View><WalletCards color="rgba(255,255,255,0.9)" size={28} /></View></LinearGradient>
-        <View style={styles.twoActions}><Pressable onPress={() => router.push('/fund-wallet' as never)} style={styles.actionCard}><View style={styles.actionIconBlue}><ArrowDownToLine color={colors.primary[500]} size={19} /></View><Text style={styles.actionTitle}>Add money</Text><Text style={styles.actionCopy}>Fund wallet</Text></Pressable><Pressable onPress={() => setShowNotice(true)} style={styles.actionCard}><View style={styles.actionIconGreen}><ArrowUpFromLine color={colors.success[500]} size={19} /></View><Text style={styles.actionTitle}>Withdraw</Text><Text style={styles.actionCopy}>Send to bank</Text></Pressable></View>
-        {showNotice ? <Pressable onPress={() => setShowNotice(false)} style={styles.notice}><Banknote color={colors.primary[500]} size={16} /><Text style={styles.noticeText}>Withdrawals to your bank account are coming soon.</Text><Text style={styles.dismiss}>Close</Text></Pressable> : null}
+        <View style={styles.twoActions}><Pressable android_ripple={{ color: 'rgba(0,0,0,0.06)' }} onPress={() => router.push('/fund-wallet' as never)} style={({ pressed }) => [styles.actionCard, pressed && styles.actionCardPressed]}><View style={styles.actionIconBlue}><ArrowDownToLine color={colors.primary[500]} size={19} /></View><Text style={styles.actionTitle}>Add money</Text><Text style={styles.actionCopy}>Fund wallet</Text></Pressable><Pressable android_ripple={{ color: 'rgba(0,0,0,0.06)' }} onPress={() => router.push('/withdraw' as never)} style={({ pressed }) => [styles.actionCard, pressed && styles.actionCardPressed]}><View style={styles.actionIconGreen}><ArrowUpFromLine color={colors.success[500]} size={19} /></View><Text style={styles.actionTitle}>Withdraw</Text><Text style={styles.actionCopy}>Send to bank</Text></Pressable></View>
         <MyBankAccountSection />
         <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Add money</Text><Text style={styles.sectionHint}>Secure and instant</Text></View>
         <View style={styles.methods}>{fundingMethods.map(({ label, description, icon: Icon }) => <Pressable key={label} onPress={() => setMethod(label)} style={[styles.method, method === label && styles.methodActive]}><View style={[styles.methodIcon, method === label && styles.methodIconActive]}><Icon color={method === label ? colors.neutral[0] : colors.primary[500]} size={18} /></View><View style={styles.methodCopy}><Text style={styles.methodTitle}>{label}</Text><Text style={styles.methodDescription}>{description}</Text></View>{method === label ? <View style={styles.selected}><View style={styles.selectedDot} /></View> : <ChevronRight color={colors.neutral[400]} size={18} />}</Pressable>)}</View>
@@ -65,13 +63,11 @@ const styles = StyleSheet.create({
   walletId: { color: colors.neutral[0], fontFamily: 'System', fontSize: 12, fontWeight: '700', marginTop: 4 },
   twoActions: { flexDirection: 'row', gap: 12, marginTop: 16 },
   actionCard: { backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flex: 1, padding: 14 },
+  actionCardPressed: { backgroundColor: colors.primary[50], borderColor: colors.primary[200], transform: [{ scale: 0.98 }] },
   actionIconBlue: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: 12, height: 36, justifyContent: 'center', width: 36 },
   actionIconGreen: { alignItems: 'center', backgroundColor: colors.success[50], borderRadius: 12, height: 36, justifyContent: 'center', width: 36 },
   actionTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 13, fontWeight: '800', marginTop: 12 },
   actionCopy: { color: colors.neutral[500], fontFamily: 'System', fontSize: 10, marginTop: 4 },
-  notice: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: radii.md, flexDirection: 'row', gap: 8, marginTop: 15, padding: 11 },
-  noticeText: { color: colors.primary[700], flex: 1, fontFamily: 'System', fontSize: 11, fontWeight: '600' },
-  dismiss: { color: colors.primary[500], fontFamily: 'System', fontSize: 10, fontWeight: '800' },
   sectionHeader: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, marginTop: 27 },
   sectionTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 16, fontWeight: '800' },
   sectionHint: { color: colors.neutral[500], fontFamily: 'System', fontSize: 11 },
