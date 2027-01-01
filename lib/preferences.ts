@@ -49,3 +49,43 @@ export async function readNotificationPreferences(): Promise<NotificationPrefere
 export async function saveNotificationPreferences(value: NotificationPreferences): Promise<void> {
   await write(notificationsKey, JSON.stringify(value));
 }
+
+export type AppSettings = {
+  autoLogoutMinutes: number | null;
+  securityQuestions: Array<{ question: string; answer: string }>;
+  paymentPin: string | null;
+  fingerprintPayment: boolean;
+  emailSecurity: boolean;
+  emailTransactions: boolean;
+  emailPromotions: boolean;
+};
+
+const settingsKey = 'softypay.settings.v1';
+
+const defaultSettings: AppSettings = {
+  autoLogoutMinutes: null,
+  securityQuestions: [],
+  paymentPin: null,
+  fingerprintPayment: false,
+  emailSecurity: true,
+  emailTransactions: true,
+  emailPromotions: false,
+};
+
+export async function readAppSettings(): Promise<AppSettings> {
+  const value = await read(settingsKey);
+  if (!value) return { ...defaultSettings };
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed === 'object' && parsed !== null) {
+      return { ...defaultSettings, ...(parsed as Partial<AppSettings>) };
+    }
+  } catch {
+    return { ...defaultSettings };
+  }
+  return { ...defaultSettings };
+}
+
+export async function saveAppSettings(settings: AppSettings): Promise<void> {
+  await write(settingsKey, JSON.stringify(settings));
+}
