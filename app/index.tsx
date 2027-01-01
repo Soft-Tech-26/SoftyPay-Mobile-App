@@ -366,7 +366,7 @@ function LandingScreen({ height, onCreateAccount, onLogin }: LandingScreenProps)
       <LinearGradient colors={['rgba(255,255,255,0.82)', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.94)']} locations={[0, 0.46, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.landingInner}>
         <View style={styles.topBar}>
-          <SoftPayLogo size={46} compact />
+          <SoftPayLogo size={46} compact wordmarkColor={colors.neutral[900]} />
         </View>
         <View style={styles.heroMessage}>
           <Text style={styles.eyebrow}>SIMPLE. SECURE. NIGERIAN.</Text>
@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
   landingBackgroundImage: { height: '100%', resizeMode: 'cover', width: '100%' },
   landingInner: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   topBar: { alignItems: 'center', justifyContent: 'center' },
-  heroMessage: { alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.9)', borderColor: 'rgba(255,255,255,0.98)', borderRadius: radii.lg, borderWidth: 1, maxWidth: 350, paddingHorizontal: 20, paddingVertical: 18, width: '100%' },
+  heroMessage: { alignSelf: 'center', backgroundColor: colors.heroPanel, borderColor: colors.heroPanelBorder, borderRadius: radii.lg, borderWidth: 1, maxWidth: 350, paddingHorizontal: 20, paddingVertical: 18, width: '100%' },
   eyebrow: { color: colors.primary[500], fontFamily: 'System', fontSize: 10, fontWeight: '800', letterSpacing: 1.3, marginBottom: 10 },
   landingBottom: { paddingBottom: 8, paddingTop: 22 },
   welcomeTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 29, fontWeight: '800', letterSpacing: -1.2, lineHeight: 35 },

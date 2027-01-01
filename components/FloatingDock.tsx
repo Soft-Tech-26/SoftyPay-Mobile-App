@@ -69,8 +69,8 @@ const styles = StyleSheet.create({
   dock: {
     alignItems: 'center',
     alignSelf: 'center',
-    backgroundColor: 'rgba(255,255,255,0.96)',
-    borderColor: colors.neutral[100],
+    backgroundColor: colors.dockPanel,
+    borderColor: colors.neutral[200],
     borderRadius: radii.pill,
     borderWidth: 1,
     elevation: 14,

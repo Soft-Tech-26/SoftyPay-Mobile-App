@@ -1,9 +1,13 @@
+import { useEffect, useState } from 'react';
 import { Appearance, Platform } from 'react-native';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 type ColorRamp = Record<string, string>;
 type ThemeColors = {
+  heroPanel: string;
+  heroPanelBorder: string;
+  dockPanel: string;
   primary: ColorRamp;
   secondary: ColorRamp;
   accent: ColorRamp;
@@ -14,6 +18,9 @@ type ThemeColors = {
 };
 
 const lightValues: ThemeColors = {
+  heroPanel: 'rgba(255,255,255,0.9)',
+  heroPanelBorder: 'rgba(255,255,255,0.98)',
+  dockPanel: 'rgba(255,255,255,0.96)',
   primary: { 50: '#EEF6FF', 100: '#DDEBFF', 300: '#8DBBFF', 500: '#2F80FF', 600: '#1B6FE8', 700: '#0F5CD0', 900: '#0A2F66' },
   secondary: { 400: '#238BFF', 500: '#14B8FF', 600: '#0B9FE5' },
   accent: { 400: '#64D7FF', 500: '#00C2FF' },
@@ -24,6 +31,9 @@ const lightValues: ThemeColors = {
 };
 
 const darkValues: ThemeColors = {
+  heroPanel: 'rgba(13,19,28,0.92)',
+  heroPanelBorder: 'rgba(67,82,103,0.6)',
+  dockPanel: 'rgba(24,32,43,0.97)',
   primary: { 50: '#10284B', 100: '#173A6D', 300: '#6EA9FF', 500: '#4D91FF', 600: '#6EA9FF', 700: '#9AC2FF', 900: '#E7F0FF' },
   secondary: { 400: '#4AA0FF', 500: '#2BC5FF', 600: '#20A9E6' },
   accent: { 400: '#79DDFF', 500: '#36D0FF' },
@@ -42,7 +52,11 @@ function cssRamp(ramp: ColorRamp, name: string): ColorRamp {
 }
 
 function makeColors(values: ThemeColors): ThemeColors {
+  const scalar = (value: string, name: string): string => (Platform.OS === 'web' ? `var(--softypay-${name})` : value);
   return {
+    heroPanel: scalar(values.heroPanel, 'hero-panel'),
+    heroPanelBorder: scalar(values.heroPanelBorder, 'hero-panel-border'),
+    dockPanel: scalar(values.dockPanel, 'dock-panel'),
     primary: cssRamp(values.primary, 'primary'),
     secondary: cssRamp(values.secondary, 'secondary'),
     accent: cssRamp(values.accent, 'accent'),
@@ -55,9 +69,13 @@ function makeColors(values: ThemeColors): ThemeColors {
 
 function setWebVariables(values: ThemeColors): void {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-  Object.entries(values).forEach(([name, ramp]) => {
-    Object.entries(ramp).forEach(([shade, value]) => {
-      document.documentElement.style.setProperty(`--softypay-${name}-${shade}`, value);
+  Object.entries(values).forEach(([name, value]) => {
+    if (typeof value === 'string') {
+      document.documentElement.style.setProperty(`--softypay-${name}`, value);
+      return;
+    }
+    Object.entries(value).forEach(([shade, shadeValue]) => {
+      document.documentElement.style.setProperty(`--softypay-${name}-${shade}`, shadeValue);
     });
   });
 }
@@ -136,6 +154,12 @@ export function getActiveThemePreference(): ThemePreference {
 export function subscribeToThemeChange(listener: (isDark: boolean) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+export function useIsDarkTheme(): boolean {
+  const [isDark, setIsDark] = useState(activePreference === 'dark' || (activePreference === 'system' && Appearance.getColorScheme() === 'dark'));
+  useEffect(() => subscribeToThemeChange(setIsDark), []);
+  return isDark;
 }
 
 export const radii = { sm: 12, md: 18, lg: 24, xl: 30, pill: 999 } as const;

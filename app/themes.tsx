@@ -45,7 +45,7 @@ export default function ThemesScreen() {
   const [selected, setSelected] = useState<ThemePreference>('system');
   const insets = useSafeAreaInsets();
 
-  useEffect(() => { void readThemePreference().then((value) => { setSelected(value); applyThemePreference(value); }); }, []);
+  useEffect(() => { void readThemePreference().then(setSelected); }, []);
 
   const chooseTheme = async (value: ThemePreference) => {
     setSelected(value);
