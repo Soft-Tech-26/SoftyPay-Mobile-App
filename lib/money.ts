@@ -58,6 +58,94 @@ export async function transferFunds(recipient: string, amount: number, note: str
   }
 }
 
+export async function payBill(kind: 'airtime' | 'data' | 'tv' | 'electricity', target: string, amount: number): Promise<MoneyResult> {
+  if (!supabase) return { ok: false, error: 'Bill payments are temporarily unavailable. Please try again shortly.' };
+  try {
+    const { error } = await supabase.rpc('pay_own_bill', { p_kind: kind, p_target: target, p_amount: amount });
+    if (error) {
+      const known = ['Choose a valid bill', 'Enter an amount between', 'Enter the valid number', 'Not enough balance'];
+      const message = known.some((fragment) => error.message.includes(fragment))
+        ? error.message
+        : 'We could not complete this payment. Check your connection and try again.';
+      return { ok: false, error: message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'We could not reach Softypay securely. Check your connection and try again.' };
+  }
+}
+
+export type WithdrawalInput = {
+  bankName: string;
+  bankCode: string;
+  accountNumber: string;
+  accountName: string;
+  amount: number;
+};
+
+export async function requestWithdrawal(input: WithdrawalInput): Promise<MoneyResult> {
+  if (!supabase) return { ok: false, error: 'Withdrawals are temporarily unavailable. Please try again shortly.' };
+  try {
+    const { error } = await supabase.rpc('request_own_withdrawal', {
+      p_bank_name: input.bankName,
+      p_bank_code: input.bankCode,
+      p_account_number: input.accountNumber,
+      p_account_name: input.accountName,
+      p_amount: input.amount,
+    });
+    if (error) {
+      const known = ['Withdraw between', 'Enter a valid 10-digit', 'Choose a bank', 'Not enough balance'];
+      const message = known.some((fragment) => error.message.includes(fragment))
+        ? error.message
+        : 'We could not start the withdrawal. Check your connection and try again.';
+      return { ok: false, error: message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'We could not reach Softypay securely. Check your connection and try again.' };
+  }
+}
+
+export type ProfileDetailsInput = {
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  gender?: string | null;
+  dateOfBirth?: string | null;
+  address?: string | null;
+  avatarUrl?: string | null;
+};
+
+export async function updateProfileDetails(input: ProfileDetailsInput): Promise<MoneyResult> {
+  if (!supabase) return { ok: false, error: 'Profile updates are temporarily unavailable. Please try again shortly.' };
+  try {
+    const { error } = await supabase.rpc('update_own_profile_details', {
+      p_first_name: input.firstName ?? null,
+      p_last_name: input.lastName ?? null,
+      p_phone: input.phone ?? null,
+      p_gender: input.gender ?? null,
+      p_date_of_birth: input.dateOfBirth ?? null,
+      p_address: input.address ?? null,
+      p_avatar_url: input.avatarUrl,
+    });
+    if (error) return { ok: false, error: 'We could not save your details. Check your connection and try again.' };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'We could not reach Softypay securely. Check your connection and try again.' };
+  }
+}
+
+export async function submitFeedback(message: string): Promise<MoneyResult> {
+  if (!supabase) return { ok: false, error: 'Feedback is temporarily unavailable. Please try again shortly.' };
+  try {
+    const { error } = await supabase.from('feedback').insert({ message: message.trim() });
+    if (error) return { ok: false, error: 'We could not send your feedback. Please try again.' };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'We could not reach Softypay securely. Check your connection and try again.' };
+  }
+}
+
 export async function fetchRecentTransactions(limit = 10): Promise<TransactionRow[] | null> {
   if (!supabase) return null;
   try {
@@ -82,7 +170,11 @@ export function transactionTitle(transaction: TransactionRow): string {
     case 'transfer_in':
       return `From ${transaction.counterparty_name ?? 'a Softypay user'}`;
     case 'transfer_out':
-      return `To ${transaction.counterparty_name ?? 'a Softypay user'}`;
+      return transaction.method === 'withdrawal'
+        ? `Withdrawal to ${transaction.counterparty_email ?? 'bank'}`
+        : `To ${transaction.counterparty_name ?? 'a Softypay user'}`;
+    case 'payment':
+      return transaction.counterparty_name ?? 'Payment';
     default:
       return 'Payment';
   }

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUpRight, Check, ChevronLeft, Mail, QrCode, ShieldCheck, UserRound } from 'lucide-react-native';
+import { ArrowUpRight, AtSign, Check, ChevronLeft, Landmark, QrCode, ShieldCheck } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, radii } from '@/constants/theme';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
+import { SearchablePicker } from '@/components/SearchablePicker';
 import { transferFunds, type MoneyResult } from '@/lib/money';
 import { formatNaira } from '@/lib/profile';
 
@@ -25,22 +26,31 @@ export default function SendMoneyScreen() {
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(16);
 
-  opacity.value = withTiming(1, { duration: 360 });
-  translateY.value = withTiming(0, { duration: 360, easing: Easing.out(Easing.cubic) });
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: 360 });
+    translateY.value = withTiming(0, { duration: 360, easing: Easing.out(Easing.cubic) });
+  }, [opacity, translateY]);
   const entryStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: translateY.value }] }));
 
   useEffect(() => {
-    if (typeof params.recipient === 'string' && emailPattern.test(params.recipient)) setRecipient(params.recipient);
+    if (typeof params.recipient === 'string') setRecipient(params.recipient);
   }, [params.recipient]);
 
   const amount = Number(amountText.replace(/[^\d]/g, ''));
+  const isEmail = emailPattern.test(recipient.trim());
+  const isAccountNumber = /^\d{10}$/.test(recipient.replace(/\s/g, ''));
 
   const handleSubmit = async () => {
     setFieldErrors({});
     setFormError('');
     const errors: typeof fieldErrors = {};
-    if (!recipient.trim()) errors.recipient = 'Enter the recipient email address.';
-    else if (!emailPattern.test(recipient.trim())) errors.recipient = 'Enter a valid email with @ and a dot.';
+    const value = recipient.trim();
+    if (!value) errors.recipient = 'Enter the recipient account number or email.';
+    else if (value.includes('@')) {
+      if (!emailPattern.test(value)) errors.recipient = 'Enter a valid email with @ and a dot.';
+    } else if (!/^\d{10}$/.test(value.replace(/\s/g, ''))) {
+      errors.recipient = 'Enter a 10-digit Softypay account number or a valid email.';
+    }
     if (!amount) errors.amount = 'Enter an amount to send.';
     else if (amount < 100) errors.amount = 'The minimum transfer amount is ₦100.';
     if (Object.keys(errors).length > 0) {
@@ -48,13 +58,13 @@ export default function SendMoneyScreen() {
       return;
     }
     setSubmitting(true);
-    const result: MoneyResult = await transferFunds(recipient.trim(), amount, note.trim());
+    const result: MoneyResult = await transferFunds(value.replace(/\s/g, ''), amount, note.trim());
     setSubmitting(false);
     if (!result.ok) {
       setFormError(result.error);
       return;
     }
-    setSuccess({ amount, recipient: recipient.trim() });
+    setSuccess({ amount, recipient: value });
   };
 
   return (
@@ -80,28 +90,34 @@ export default function SendMoneyScreen() {
             <View style={styles.intro}>
               <Text style={styles.eyebrow}>TRANSFER</Text>
               <Text style={styles.title}>Send money.</Text>
-              <Text style={styles.subtitle}>Transfer to any Softypay account instantly, free.</Text>
+              <Text style={styles.subtitle}>Transfer to any Softypay account number or email, instantly and free.</Text>
             </View>
 
-            <Text style={styles.label}>Recipient email</Text>
+            <Text style={styles.label}>Recipient account number or email</Text>
             <View style={[styles.field, fieldErrors.recipient && styles.fieldError]}>
-              <View style={styles.fieldIcon}><Mail color={colors.neutral[500]} size={18} /></View>
+              <View style={styles.fieldIcon}>{isEmail ? <AtSign color={colors.neutral[500]} size={18} /> : <Landmark color={colors.neutral[500]} size={18} />}</View>
               <TextInput
-                accessibilityLabel="Recipient email"
+                accessibilityLabel="Recipient account number or email"
                 autoCapitalize="none"
+                keyboardType={isAccountNumber ? 'number-pad' : 'default'}
                 onChangeText={(value) => {
                   setRecipient(value);
                   setFieldErrors((current) => ({ ...current, recipient: undefined }));
                 }}
-                placeholder="name@example.com"
+                placeholder="0123456789 or name@example.com"
                 placeholderTextColor={colors.neutral[400]}
                 style={styles.input}
                 value={recipient}
               />
-              {emailPattern.test(recipient.trim()) ? <UserRound color={colors.success[500]} size={17} /> : null}
+              {isEmail || isAccountNumber ? <Check color={colors.success[500]} size={17} /> : null}
               <Pressable accessibilityLabel="Scan recipient QR code" onPress={() => router.push('/qr-scanner' as never)} style={styles.scanButton}><QrCode color={colors.primary[500]} size={17} /><Text style={styles.scanButtonText}>Scan</Text></Pressable>
             </View>
             {fieldErrors.recipient ? <Text style={styles.fieldErrorText}>{fieldErrors.recipient}</Text> : null}
+
+            <View style={styles.hintCard}>
+              <Landmark color={colors.primary[500]} size={15} />
+              <Text style={styles.hintText}>Sending to a bank? Use Withdraw instead — Softypay-to-Softypay transfers only need the account number or email above.</Text>
+            </View>
 
             <Text style={styles.label}>Amount</Text>
             <View style={[styles.amountField, fieldErrors.amount && styles.fieldError]}>
@@ -143,7 +159,7 @@ export default function SendMoneyScreen() {
             />
             <View style={styles.safeRow}>
               <ShieldCheck color={colors.success[500]} size={14} />
-              <Text style={styles.safeText}>Double-check the email — transfers are instant and final.</Text>
+              <Text style={styles.safeText}>Double-check the details — transfers are instant and final.</Text>
             </View>
           </>
           )}
@@ -169,6 +185,8 @@ const styles = StyleSheet.create({
   fieldIcon: { marginRight: 10 },
   scanButton: { alignItems: 'center', backgroundColor: colors.primary[50], borderRadius: 10, flexDirection: 'row', gap: 4, marginLeft: 7, paddingHorizontal: 9, paddingVertical: 7 },
   scanButtonText: { color: colors.primary[500], fontFamily: 'System', fontSize: 10, fontWeight: '800' },
+  hintCard: { alignItems: 'flex-start', backgroundColor: colors.primary[50], borderRadius: radii.sm, flexDirection: 'row', gap: 8, marginTop: 12, padding: 11 },
+  hintText: { color: colors.primary[700], flex: 1, fontFamily: 'System', fontSize: 11, lineHeight: 16 },
   input: { color: colors.neutral[900], flex: 1, fontFamily: 'System', fontSize: 14, minHeight: 52 },
   amountField: { alignItems: 'center', backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 62, paddingHorizontal: 16 },
   naira: { color: colors.primary[600] ?? colors.primary[500], fontFamily: 'System', fontSize: 24, fontWeight: '800', marginRight: 8 },

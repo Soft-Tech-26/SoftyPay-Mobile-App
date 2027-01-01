@@ -11,6 +11,10 @@ export type SoftypayProfile = {
   account_type: AccountType;
   identity_verified: boolean;
   biometric_enabled: boolean;
+  gender?: string;
+  date_of_birth?: string;
+  address?: string;
+  avatar_url?: string | null;
 };
 
 export type SoftypayWallet = {
@@ -28,7 +32,7 @@ export async function fetchOwnProfile(): Promise<SoftypayProfile | null> {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, first_name, last_name, email, phone, account_type, identity_verified, biometric_enabled')
+      .select('id, first_name, last_name, email, phone, account_type, identity_verified, biometric_enabled, gender, date_of_birth, address, avatar_url')
       .eq('id', user.id)
       .maybeSingle<SoftypayProfile>();
     if (error || !data) {
