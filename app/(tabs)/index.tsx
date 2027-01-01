@@ -12,10 +12,12 @@ import { getSignedInUserId, hasUserDeclinedBiometrics, canUnlockWithBiometrics }
 import { readLastAccount, saveLastAccount } from '@/lib/lastAccount';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 import { SoftPayQrCode } from '@/components/SoftPayQrCode';
+import { QrDetailModal } from '@/components/QrDetailModal';
 import { BiometricPromptCard } from '@/components/BiometricPromptCard';
 
 export default function HomeScreen() {
   const [balanceVisible, setBalanceVisible] = useState(true);
+  const [qrOpen, setQrOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [profile, setProfile] = useState<SoftypayProfile | null>(null);
   const [wallet, setWallet] = useState<SoftypayWallet | null>(null);
