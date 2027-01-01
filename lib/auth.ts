@@ -79,7 +79,9 @@ async function rememberLastAccount(userId: string): Promise<void> {
     let lastName = parts.slice(1).join(' ') || (parts[0] ?? '');
     let phone = typeof metadata.phone === 'string' ? metadata.phone : '';
     try {
-      const { data: profileRow } = await supabaseClient
+      const client = supabaseClient;
+      if (!client) throw new Error('unavailable');
+      const { data: profileRow } = await client
         .from('profiles')
         .select('first_name, last_name, phone, avatar_url')
         .eq('id', userId)

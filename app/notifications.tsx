@@ -81,7 +81,7 @@ function NotificationItem({ item, last }: { item: NotificationRow; last: boolean
       </View>
       <View style={styles.copy}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.itemTitle}>{item.title}</Text>
           {!item.read ? <View style={styles.unreadDot} /> : null}
         </View>
         <Text style={styles.body}>{item.body}</Text>
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 16, fontWeight: '800', marginTop: 16 },
   emptyBody: { color: colors.neutral[500], fontFamily: 'System', fontSize: 12, lineHeight: 18, marginTop: 8, maxWidth: 290, textAlign: 'center' },
   card: { backgroundColor: colors.neutral[0], borderColor: colors.neutral[100], borderRadius: radii.md, borderWidth: 1, marginTop: 22, paddingHorizontal: 14 },
-  row: { alignItems: 'flex-start', borderBottomColor: colors.neutral[100], borderBottomWidth: 1, flexDirection: 'row', gap: 11, paddingVertical: 14 },
+  row: { alignItems: 'flex-start', flexDirection: 'row', gap: 11, paddingVertical: 14 },
   rowBorder: { borderBottomColor: colors.neutral[100], borderBottomWidth: 1 },
   icon: { alignItems: 'center', borderRadius: 12, height: 34, justifyContent: 'center', width: 34 },
   iconIn: { backgroundColor: colors.success[50] },
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   iconSecurity: { backgroundColor: colors.warning[50] },
   copy: { flex: 1 },
   titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
-  title: { color: colors.neutral[900], fontFamily: 'System', fontSize: 13, fontWeight: '800' },
+  itemTitle: { color: colors.neutral[900], fontFamily: 'System', fontSize: 13, fontWeight: '800' },
   unreadDot: { backgroundColor: colors.primary[500], borderRadius: 4, height: 8, width: 8 },
   body: { color: colors.neutral[500], fontFamily: 'System', fontSize: 11, lineHeight: 16, marginTop: 4 },
   time: { color: colors.neutral[400], fontFamily: 'System', fontSize: 10, marginTop: 6 },

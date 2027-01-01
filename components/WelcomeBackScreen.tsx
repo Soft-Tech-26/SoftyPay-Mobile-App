@@ -66,7 +66,11 @@ export function WelcomeBackScreen({
       </View>
       <View style={styles.center}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials || 'SP'}</Text>
+          {account.avatarUrl ? (
+            <Image source={{ uri: account.avatarUrl }} style={styles.avatarImage} />
+          ) : (
+            <Text style={styles.avatarText}>{initials || 'SP'}</Text>
+          )}
           <View style={styles.onlineDot} />
         </View>
         <Text style={styles.name}>{account.firstName || 'Welcome back'}</Text>
@@ -139,6 +143,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   avatar: { alignItems: 'center', backgroundColor: colors.primary[100], borderColor: colors.neutral[0], borderRadius: 44, borderWidth: 3, elevation: 6, height: 88, justifyContent: 'center', shadowColor: colors.primary[700], shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.14, shadowRadius: 14, width: 88 },
   avatarText: { color: colors.primary[700], fontFamily: 'System', fontSize: 28, fontWeight: '800' },
+  avatarImage: { borderRadius: 44, height: 88, width: 88 },
   onlineDot: { backgroundColor: colors.success[500], borderColor: colors.neutral[0], borderRadius: 8, borderWidth: 2, bottom: 2, height: 15, position: 'absolute', right: 2, width: 15 },
   name: { color: colors.neutral[900], fontFamily: 'System', fontSize: 20, fontWeight: '800', marginTop: 16 },
   email: { color: colors.neutral[900], fontFamily: 'System', fontSize: 22, marginTop: 23 },

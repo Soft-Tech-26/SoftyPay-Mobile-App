@@ -10,6 +10,7 @@ import { fetchOwnProfile, fetchOwnWallet, formatNaira, greetingFor, initialsFor,
 import { fetchRecentTransactions, formatTransactionTime, transactionSubtitle, transactionTitle, type TransactionRow } from '@/lib/money';
 import { getSignedInUserId, hasUserDeclinedBiometrics, canUnlockWithBiometrics } from '@/lib/biometric';
 import { readLastAccount, saveLastAccount } from '@/lib/lastAccount';
+import { fetchUnreadCount } from '@/lib/notifications';
 import { SoftPayLogo } from '@/components/SoftPayLogo';
 import { SoftPayQrCode } from '@/components/SoftPayQrCode';
 import { QrDetailModal } from '@/components/QrDetailModal';
@@ -22,6 +23,7 @@ export default function HomeScreen() {
   const [profile, setProfile] = useState<SoftypayProfile | null>(null);
   const [wallet, setWallet] = useState<SoftypayWallet | null>(null);
   const [transactions, setTransactions] = useState<TransactionRow[] | null>(null);
+  const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
   const [biometricUserId, setBiometricUserId] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -46,6 +48,7 @@ export default function HomeScreen() {
       setWallet(walletResult);
       setTransactions(transactionsResult);
       setLoading(false);
+      void fetchUnreadCount().then((count) => { if (!cancelled) setUnread(count); });
       if (!profileResult) return;
       const declined = await hasUserDeclinedBiometrics(profileResult.id);
       const alreadyEnabled = await canUnlockWithBiometrics(profileResult.id);
@@ -99,7 +102,7 @@ export default function HomeScreen() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text><View style={styles.onlineDot} /></View>
               <View><Text style={styles.greeting}>{greetingFor()}</Text><Text style={styles.name}>{loading ? '…' : `${firstName}${profile?.last_name ? ` ${profile.last_name}` : ''}`}</Text></View>
             </View>
-            <Pressable accessibilityLabel="Notifications" onPress={() => router.push('/(tabs)/activity' as never)} style={styles.iconButton}><Bell color={colors.neutral[900]} size={20} /></Pressable>
+            <Pressable accessibilityLabel="Notifications" onPress={() => router.push('/(tabs)/activity' as never)} style={styles.iconButton}><Bell color={colors.neutral[900]} size={20} />{unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}</Pressable>
           </View>
           {profile?.identity_verified ? (
             <View style={styles.verifiedRow}><ShieldCheck color={colors.success[500]} size={14} /><Text style={styles.verifiedText}>Identity verified</Text></View>
@@ -218,6 +221,8 @@ const styles = StyleSheet.create({
   greeting: { color: colors.neutral[500], fontFamily: 'System', fontSize: 12 },
   name: { color: colors.neutral[900], fontFamily: 'System', fontSize: 16, fontWeight: '800', marginTop: 3 },
   iconButton: { alignItems: 'center', backgroundColor: colors.neutral[0], borderRadius: 20, height: 40, justifyContent: 'center', width: 40 },
+  badge: { alignItems: 'center', backgroundColor: colors.error[500], borderRadius: 9, height: 18, justifyContent: 'center', minWidth: 18, position: 'absolute', right: -3, top: -3 },
+  badgeText: { color: colors.neutral[0], fontFamily: 'System', fontSize: 9, fontWeight: '800' },
   verifiedRow: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 5, marginLeft: 57, marginTop: 4 },
   verifiedText: { color: colors.success[700], fontFamily: 'System', fontSize: 10, fontWeight: '700' },
   balanceCard: { borderRadius: radii.lg, elevation: 8, marginTop: 19, minHeight: 190, overflow: 'hidden', padding: 21, shadowColor: colors.primary[700], shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.18, shadowRadius: 18 },
