@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, Bell, Copy, Eye, EyeOff, Plus, QrCode, ScanLine, Send, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Bell, Copy, Eye, EyeOff, Plus, QrCode, ScanLine, Send, ShieldCheck, Sparkles, Tv, Zap, Phone, Globe, ArrowDownToLine } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { colors, radii } from '@/constants/theme';
@@ -69,6 +69,18 @@ export default function HomeScreen() {
       router.push('/fund-wallet' as never);
       return;
     }
+    if (action === 'receive') {
+      router.push('/receive' as never);
+      return;
+    }
+    if (action === 'airtime' || action === 'data') {
+      router.push({ pathname: '/bills' as never, params: { kind: action } } as never);
+      return;
+    }
+    if (action === 'tv' || action === 'electricity') {
+      router.push({ pathname: '/bills' as never, params: { kind: action } } as never);
+      return;
+    }
     setNotice('Your payment details are ready to share.');
   };
 
@@ -101,13 +113,20 @@ export default function HomeScreen() {
           <View style={styles.actionRow}>
             <Pressable onPress={() => handleAction('scan')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><ScanLine color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Scan & Pay</Text></Pressable>
             <Pressable onPress={() => handleAction('send')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Send color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Send Money</Text></Pressable>
-            <Pressable onPress={() => handleAction('receive')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><ArrowDownLeft color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Receive</Text></Pressable>
+            <Pressable onPress={() => handleAction('receive')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><ArrowDownToLine color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Receive</Text></Pressable>
             <Pressable onPress={() => handleAction('plus')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Plus color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Add Money</Text></Pressable>
+          </View>
+          <View style={styles.actionRow}>
+            <Pressable onPress={() => handleAction('airtime')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Phone color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Airtime</Text></Pressable>
+            <Pressable onPress={() => handleAction('data')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Globe color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Data</Text></Pressable>
+            <Pressable onPress={() => handleAction('tv')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Tv color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>TV</Text></Pressable>
+            <Pressable onPress={() => handleAction('electricity')} style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Zap color={colors.primary[500]} size={20} /><Text style={styles.actionLabel}>Electricity</Text></Pressable>
           </View>
           {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Sparkles color={colors.primary[500]} size={16} /><Text style={styles.noticeText}>{notice}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}
 
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Your personal QR</Text><Pressable onPress={() => router.push('/(tabs)/scan' as never)}><Text style={styles.viewLink}>View QR</Text></Pressable></View>
-          <View style={styles.qrCard}><View style={styles.qrPreview}>{profile?.email ? <SoftPayQrCode size={64} value={`softypay:pay:${profile.email}`} /> : <QrCode color={colors.primary[500]} size={52} strokeWidth={1.8} />}</View><View style={styles.qrCopy}><Text style={styles.qrTitle}>Get paid instantly</Text><Text style={styles.qrSubtitle}>Share your QR or account details to receive money.</Text></View></View>
+          <Pressable onPress={() => profile?.email ? setQrOpen(true) : setNotice('Your QR is ready once your profile loads.')} style={({ pressed }) => [styles.qrCard, pressed && styles.pressed]}>
+            <View style={styles.qrPreview}>{profile?.email ? <SoftPayQrCode size={64} value={`softypay:pay:${profile.email}`} /> : <QrCode color={colors.primary[500]} size={52} strokeWidth={1.8} />}</View><View style={styles.qrCopy}><Text style={styles.qrTitle}>Get paid instantly</Text><Text style={styles.qrSubtitle}>Tap to view your full QR code, download or share it.</Text></View></Pressable>
 
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Recent activity</Text><Pressable onPress={() => router.push('/(tabs)/activity' as never)}><Text style={styles.viewLink}>See all</Text></Pressable></View>
           <View style={styles.activityCard}>
@@ -143,6 +162,9 @@ export default function HomeScreen() {
           </Pressable>
         </Animated.View>
       </ScrollView>
+      {profile?.email ? (
+        <QrDetailModal open={qrOpen} email={profile.email} name={`${firstName}${profile?.last_name ? ` ${profile.last_name}` : ''}`} onClose={() => setQrOpen(false)} />
+      ) : null}
       {biometricUserId ? (
         <BiometricPromptCard
           userId={biometricUserId}
