@@ -127,8 +127,8 @@ export default function ExtendedSettingsScreen() {
           <Text style={styles.groupTitle}>Feedback & about</Text>
           <View style={styles.card}>
             {row('Feedback & suggestions', 'Tell us what to improve', <MessageSquareHeart color={colors.primary[500]} size={17} />, () => setPanel('feedback'))}
-            {row('Terms and conditions', 'The rules of using Softypay', <ScrollText color={colors.primary[500]} size={17} />, () => setPanel('feedback'))}
-            {row('Privacy policy', 'How we protect your data', <ScrollText color={colors.primary[500]} size={17} />, () => setPanel('feedback'))}
+            {row('Terms and conditions', 'The rules of using Softypay', <ScrollText color={colors.primary[500]} size={17} />, () => router.push('/terms' as never))}
+            {row('Privacy policy', 'How we protect your data', <ScrollText color={colors.primary[500]} size={17} />, () => router.push('/privacy-policy' as never))}
             {row('Version upgrade', 'Softypay Mobile · v1.0.0 · You are on the latest version', <MessageSquareHeart color={colors.primary[500]} size={17} />, () => undefined, true)}
           </View>
         </View>

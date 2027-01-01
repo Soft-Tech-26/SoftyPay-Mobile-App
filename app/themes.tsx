@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { applyThemePreference, colors, radii } from '@/constants/theme';
 import { readThemePreference, saveThemePreference, type ThemePreference } from '@/lib/preferences';
 
@@ -11,6 +12,34 @@ const options: Array<{ value: ThemePreference; title: string; description?: stri
   { value: 'dark', title: 'Dark Mode' },
   { value: 'system', title: 'System Default', description: 'This will use your device settings' },
 ];
+
+function ThemeOption({ option, active, onChoose }: { option: (typeof options)[number]; active: boolean; onChoose: () => void }) {
+  const scale = useSharedValue(1);
+  const checkSize = useSharedValue(active ? 15 : 0);
+
+  useEffect(() => {
+    checkSize.value = withTiming(active ? 15 : 0, { duration: 220, easing: Easing.out(Easing.back()) });
+  }, [active, checkSize]);
+
+  const optionStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: checkSize.value / 15 }] }));
+
+  return (
+    <Animated.View style={optionStyle}>
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ checked: active }}
+        onPressIn={() => { scale.value = withTiming(0.97, { duration: 90 }); }}
+        onPressOut={() => { scale.value = withTiming(1, { duration: 140 }); }}
+        onPress={onChoose}
+        style={[styles.option, active && styles.optionActive]}
+      >
+        <View><Text style={styles.optionTitle}>{option.title}</Text>{option.description ? <Text style={styles.optionDescription}>{option.description}</Text> : null}</View>
+        <View style={[styles.radio, active && styles.radioActive]}>{active ? <Animated.View style={checkStyle}><Check color={colors.neutral[0]} size={15} strokeWidth={3} /></Animated.View> : null}</View>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export default function ThemesScreen() {
   const [selected, setSelected] = useState<ThemePreference>('system');
@@ -28,7 +57,9 @@ export default function ThemesScreen() {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]}>
         <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.neutral[900]} size={21} /></Pressable><Text style={styles.title}>Themes</Text></View>
-        <View style={styles.options}>{options.map((option) => { const active = selected === option.value; return <Pressable key={option.value} onPress={() => void chooseTheme(option.value)} style={[styles.option, active && styles.optionActive]}><View><Text style={styles.optionTitle}>{option.title}</Text>{option.description ? <Text style={styles.optionDescription}>{option.description}</Text> : null}</View><View style={[styles.radio, active && styles.radioActive]}>{active ? <Check color={colors.neutral[0]} size={15} strokeWidth={3} /> : null}</View></Pressable>; })}</View>
+        <View style={styles.options}>{options.map((option) => (
+          <ThemeOption key={option.value} option={option} active={selected === option.value} onChoose={() => void chooseTheme(option.value)} />
+        ))}</View>
         <Text style={styles.note}>Your theme preference is saved on this device and will be used across Softypay screens.</Text>
       </ScrollView>
     </View>

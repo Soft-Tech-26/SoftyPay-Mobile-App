@@ -14,7 +14,7 @@ type ThemeColors = {
 };
 
 const lightValues: ThemeColors = {
-  primary: { 50: '#EEF6FF', 100: '#DDEBFF', 300: '#8DBBFF', 500: '#0866F5', 600: '#0756D9', 700: '#0646B4', 900: '#09275F' },
+  primary: { 50: '#EEF6FF', 100: '#DDEBFF', 300: '#8DBBFF', 500: '#2F80FF', 600: '#1B6FE8', 700: '#0F5CD0', 900: '#0A2F66' },
   secondary: { 400: '#238BFF', 500: '#14B8FF', 600: '#0B9FE5' },
   accent: { 400: '#64D7FF', 500: '#00C2FF' },
   success: { 50: '#EAFBF4', 500: '#16B875', 700: '#0D8C58' },
@@ -66,6 +66,10 @@ export let colors: ThemeColors = makeColors(lightValues);
 let themeVersion = 0;
 let activePreference: ThemePreference = 'light';
 const listeners = new Set<(isDark: boolean) => void>();
+
+// Paint the CSS variables before the first render on web so icons, text and
+// buttons are never invisible while the async stored preference loads.
+setWebVariables(lightValues);
 
 export function applyThemePreference(preference: ThemePreference, systemIsDark = Appearance.getColorScheme() === 'dark'): void {
   activePreference = preference;

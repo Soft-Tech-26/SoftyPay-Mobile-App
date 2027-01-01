@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowDownLeft, ArrowUpRight, Bell, BellOff, CheckCheck, ShieldCheck } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, BellOff, CheckCheck, ShieldCheck } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { colors, radii } from '@/constants/theme';
 import { fetchNotifications, markNotificationsRead, notificationTime, type NotificationRow } from '@/lib/notifications';
@@ -33,7 +33,7 @@ export default function NotificationsScreen() {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><Bell color={colors.primary[900]} size={21} /></Pressable>
+          <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><ArrowLeft color={colors.primary[900]} size={21} /></Pressable>
           <Text style={styles.title}>Notifications</Text>
           <Pressable accessibilityLabel="Notification preferences" onPress={() => router.push('/settings' as never)}><Text style={styles.manageLink}>Manage</Text></Pressable>
         </View>
